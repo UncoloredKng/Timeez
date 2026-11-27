@@ -12,3 +12,6 @@ build/
 .swiftpm/
 Package.resolved
 App/Config/Local.xcconfig
+
+# Générés par XcodeGen à partir de project.yml
+App/Config/Info-*.plist
