@@ -61,3 +61,23 @@ Une future `FlowmodoroStrategy` :
 
 Le modèle, la synchronisation et l'interface n'auront pas à changer, seulement la stratégie
 et un sélecteur de mode dans les réglages.
+
+## 5. Templates et routines (prévus, non implémentés)
+
+La vision complète de Timeez compte trois piliers : Pomodoro, Flowmodoro, et routines
+(type matin / soir, avec une suite de tâches chronométrées). S'y ajoutent des templates
+réutilisables. Le squelette reste compatible :
+
+- **Templates** : un template = un `TimerMode` + ses réglages (ex. `PomodoroSettings`,
+  futurs `FlowmodoroSettings`) + un nom et une icône. Ils seront stockés en CloudKit comme
+  enregistrements séparés (`Template`), et une session démarrée depuis un template copie ses
+  réglages dans la stratégie active.
+- **Routines** : une routine = une liste ordonnée d'étapes (titre, durée prévue ou libre).
+  Elle se pilote avec le même `TimerSnapshot` : chaque étape est une « phase » dont
+  `plannedDuration` vient de la routine. Il faudra ajouter au modèle un identifiant de routine
+  et l'index de l'étape courante (le payload JSON évolue sans migration CloudKit), et une
+  `RoutineStrategy` qui renvoie l'étape suivante.
+- **Historique** : chaque phase terminée pourra être enregistrée (`Session` en CloudKit) pour
+  les statistiques travail / repos par jour, semaine et mois.
+
+La synchronisation, le moteur et l'interface du timer restent les mêmes pour les trois modes.
