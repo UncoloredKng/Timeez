@@ -6,6 +6,8 @@ public enum SyncStatus: Equatable, Sendable {
     case syncing
     case upToDate(Date)
     case accountUnavailable
+    /// Synchronisation désactivée (pas de compte Apple Developer / iCloud non configuré).
+    case disabled
     case error(String)
 }
 
@@ -29,7 +31,9 @@ public final class LocalOnlySync: TimerSync {
     public var onRemoteSnapshot: (@MainActor (TimerSnapshot) -> Void)?
     public var onStatusChange: (@MainActor (SyncStatus) -> Void)?
     public init() {}
-    public func start() {}
+    public func start() {
+        Task { @MainActor [weak self] in self?.onStatusChange?(.disabled) }
+    }
     public func push(_ snapshot: TimerSnapshot) {}
     public func refresh() {}
 }

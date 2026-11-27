@@ -228,7 +228,7 @@ struct SyncBadge: View {
         switch status {
         case .idle, .upToDate: "checkmark.icloud"
         case .syncing: "arrow.triangle.2.circlepath.icloud"
-        case .accountUnavailable: "icloud.slash"
+        case .accountUnavailable, .disabled: "icloud.slash"
         case .error: "exclamationmark.icloud"
         }
     }
@@ -238,6 +238,7 @@ struct SyncBadge: View {
         case .idle, .upToDate: String(localized: "Synchronisé")
         case .syncing: String(localized: "Synchronisation…")
         case .accountUnavailable: String(localized: "iCloud indisponible")
+        case .disabled: String(localized: "Synchro iCloud désactivée")
         case let .error(message): message
         }
     }

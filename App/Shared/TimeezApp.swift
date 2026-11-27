@@ -35,14 +35,14 @@ struct TimeezApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Nécessaire pour recevoir les notifications push silencieuses de CloudKit.
-        NSApplication.shared.registerForRemoteNotifications()
+        if AppEnvironment.isCloudSyncEnabled { NSApplication.shared.registerForRemoteNotifications() }
     }
 }
 #else
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Nécessaire pour recevoir les notifications push silencieuses de CloudKit.
-        application.registerForRemoteNotifications()
+        if AppEnvironment.isCloudSyncEnabled { application.registerForRemoteNotifications() }
         return true
     }
 }

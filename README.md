@@ -38,12 +38,24 @@ docs/architecture.md         Choix techniques et place du Flowmodoro
 2. Dans Xcode, pour chacune des cibles `Timeez`, `TimeezMac` et `TimeezWatch` :
    *Signing & Capabilities* → choisir ton **Team**.
    (Ou renseigner `DEVELOPMENT_TEAM` dans `project.yml` une fois pour toutes, puis relancer `xcodegen`.)
-3. Vérifier que la capacité **iCloud → CloudKit** coche le conteneur
-   `iCloud.com.uncoloredkng.timeez` (Xcode le crée automatiquement sur ton compte au premier build signé).
-4. Lancer sur l'iPhone, le Mac et la montre, **connectés au même compte iCloud**.
+3. Lancer sur l'iPhone, le Mac et la montre.
+
+### Activer la synchronisation entre appareils
+
+Par défaut la synchro iCloud est **désactivée** pour que l'app fonctionne avec un compte
+Apple gratuit (« Personal Team »), qui ne donne pas accès à iCloud/CloudKit.
+Avec le programme Apple Developer payant :
+
+1. Dans `App/Config/Timeez.xcconfig`, passer `TIMEEZ_CLOUD_SYNC = YES`.
+2. Relancer `xcodegen`, re-choisir l'équipe (payante) dans *Signing & Capabilities*.
+3. Vérifier que la capacité **iCloud → CloudKit** coche `iCloud.com.uncoloredkng.timeez`.
+4. Lancer sur les appareils, **connectés au même compte iCloud**.
+
+> Astuce : crée `App/Config/Local.xcconfig` (non versionné) contenant
+> `DEVELOPMENT_TEAM = TONTEAMID` pour ne plus avoir à re-choisir l'équipe après chaque `xcodegen`.
 
 > Si tu changes l'identifiant `com.uncoloredkng.timeez`, mets aussi à jour le conteneur dans
-> `App/Shared/AppEnvironment.swift` et dans les trois fichiers `App/Config/*.entitlements`.
+> `App/Shared/AppEnvironment.swift` et dans les fichiers `App/Config/*-Cloud.entitlements`.
 
 ## Ce qui demande ton compte Apple
 

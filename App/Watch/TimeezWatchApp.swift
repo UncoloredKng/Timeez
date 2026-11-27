@@ -25,6 +25,6 @@ struct TimeezWatchApp: App {
 final class WatchAppDelegate: NSObject, WKApplicationDelegate {
     func applicationDidFinishLaunching() {
         // Nécessaire pour recevoir les notifications push silencieuses de CloudKit.
-        WKApplication.shared().registerForRemoteNotifications()
+        if AppEnvironment.isCloudSyncEnabled { WKApplication.shared().registerForRemoteNotifications() }
     }
 }

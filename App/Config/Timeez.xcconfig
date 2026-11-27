@@ -1,0 +1,15 @@
+// Réglages communs à toutes les cibles.
+//
+// Synchronisation iCloud (CloudKit) entre appareils :
+//   - NO  : fonctionne avec un compte Apple gratuit (« Personal Team »). L'app marche,
+//           mais chaque appareil garde son propre timer.
+//   - YES : nécessite le programme Apple Developer payant. Active iCloud, CloudKit et les push.
+TIMEEZ_CLOUD_SYNC = NO
+
+// Choix automatique des entitlements selon le réglage ci-dessus.
+TIMEEZ_ENTITLEMENTS_VARIANT_NO = Local
+TIMEEZ_ENTITLEMENTS_VARIANT_YES = Cloud
+TIMEEZ_ENTITLEMENTS_VARIANT = $(TIMEEZ_ENTITLEMENTS_VARIANT_$(TIMEEZ_CLOUD_SYNC))
+
+// Réglages propres à ta machine (ex. DEVELOPMENT_TEAM = ABCDE12345), non versionnés.
+#include? "Local.xcconfig"
