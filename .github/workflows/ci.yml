@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Tests + compilation (iOS, macOS, watchOS)
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.4.app || true
+          xcodebuild -version
+
+      - name: Tests du moteur (TimeezKit)
+        working-directory: Packages/TimeezKit
+        run: swift test
+
+      - name: Génération du projet Xcode
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Compilation iPhone / iPad
+        run: xcodebuild build -project Timeez.xcodeproj -scheme Timeez -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO | xcbeautify
+
+      - name: Compilation Mac
+        run: xcodebuild build -project Timeez.xcodeproj -scheme TimeezMac -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO | xcbeautify
+
+      - name: Compilation Apple Watch
+        run: xcodebuild build -project Timeez.xcodeproj -scheme TimeezWatch -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO | xcbeautify

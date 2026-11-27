@@ -1,0 +1,110 @@
+# Projet Xcode généré par XcodeGen : `brew install xcodegen && xcodegen`
+name: Timeez
+options:
+  bundleIdPrefix: com.uncoloredkng
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+    watchOS: "10.0"
+  developmentLanguage: fr
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    # Renseigne ton Team ID Apple Developer ici (ou dans Xcode > Signing & Capabilities).
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+packages:
+  TimeezKit:
+    path: Packages/TimeezKit
+
+targets:
+  # iPhone + iPad
+  Timeez:
+    type: application
+    platform: iOS
+    sources:
+      - App/Shared
+    dependencies:
+      - package: TimeezKit
+    entitlements:
+      path: App/Config/Timeez-iOS.entitlements
+    info:
+      path: App/Config/Info-iOS.plist
+      properties:
+        CFBundleDisplayName: Timeez
+        UILaunchScreen: {}
+        UIBackgroundModes: [remote-notification]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.uncoloredkng.timeez
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  # Mac
+  TimeezMac:
+    type: application
+    platform: macOS
+    sources:
+      - App/Shared
+    dependencies:
+      - package: TimeezKit
+    entitlements:
+      path: App/Config/Timeez-macOS.entitlements
+    info:
+      path: App/Config/Info-macOS.plist
+      properties:
+        CFBundleDisplayName: Timeez
+        LSApplicationCategoryType: public.app-category.productivity
+    settings:
+      base:
+        PRODUCT_NAME: Timeez
+        PRODUCT_BUNDLE_IDENTIFIER: com.uncoloredkng.timeez
+        ENABLE_HARDENED_RUNTIME: YES
+
+  # Apple Watch (app indépendante, sans extension)
+  TimeezWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - App/Watch
+      - path: App/Shared/AppEnvironment.swift
+    dependencies:
+      - package: TimeezKit
+    entitlements:
+      path: App/Config/Timeez-watchOS.entitlements
+    info:
+      path: App/Config/Info-watchOS.plist
+      properties:
+        CFBundleDisplayName: Timeez
+        WKApplication: true
+        WKRunsIndependentlyOfCompanionApp: true
+        WKCompanionAppBundleIdentifier: com.uncoloredkng.timeez
+        UIBackgroundModes: [remote-notification]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.uncoloredkng.timeez.watchkitapp
+
+schemes:
+  Timeez:
+    build:
+      targets:
+        Timeez: all
+  TimeezMac:
+    build:
+      targets:
+        TimeezMac: all
+  TimeezWatch:
+    build:
+      targets:
+        TimeezWatch: all
