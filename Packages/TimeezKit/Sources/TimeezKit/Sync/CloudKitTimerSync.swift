@@ -47,7 +47,7 @@ public final class CloudKitTimerSync: NSObject, TimerSync, CKSyncEngineDelegate,
     // MARK: - TimerSync
 
     public func start() {
-        let alreadyStarted = lock.withLock { engine != nil }
+        let alreadyStarted = lock.withLock { self.engine != nil }
         guard !alreadyStarted else { return }
 
         var configuration = CKSyncEngine.Configuration(

@@ -9,6 +9,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    # « bash » explicite active pipefail : un échec de xcodebuild fait échouer l'étape.
+    shell: bash
+
 jobs:
   build:
     name: Tests + compilation (iOS, macOS, watchOS)
