@@ -1,0 +1,156 @@
+import SwiftUI
+import SwiftData
+
+/// Ce que l'app partage entre ses écrans : le timer, la base locale et l'historique.
+@MainActor
+public final class AppModel {
+    public let store: TimerStore
+    public let container: ModelContainer
+    public let history: HistoryStore
+
+    public init(store: TimerStore, container: ModelContainer = TimeezDatabase.makeContainer()) {
+        self.store = store
+        self.container = container
+        self.history = HistoryStore(context: container.mainContext)
+        store.recorder = history
+        LibrarySeeder.seedIfNeeded(container.mainContext)
+        RoutineReminders.reschedule(container.mainContext)
+    }
+}
+
+public enum RootTab: Hashable {
+    case home, timer, stats, settings
+}
+
+#if !os(watchOS)
+/// Navigation iPhone / iPad / Mac : Accueil, Timer, Bilan, Réglages.
+public struct RootView: View {
+    let model: AppModel
+    @State private var tab: RootTab
+
+    public init(model: AppModel) {
+        self.model = model
+        // Une session en cours ? On ouvre directement le timer.
+        let s = model.store.snapshot
+        _tab = State(initialValue: (!s.isOver && s.sessionStartedAt != nil) ? .timer : .home)
+    }
+
+    public var body: some View {
+        TabView(selection: $tab) {
+            HomeView(store: model.store) { tab = .timer }
+                .tabItem { Label("Accueil", systemImage: "house") }
+                .tag(RootTab.home)
+            TimerScreen(store: model.store)
+                .tabItem { Label("Timer", systemImage: "timer") }
+                .tag(RootTab.timer)
+            StatsView(store: model.store)
+                .tabItem { Label("Bilan", systemImage: "chart.bar") }
+                .tag(RootTab.stats)
+            SettingsScreen(store: model.store, showsDoneButton: false)
+                .tabItem { Label("Réglages", systemImage: "gearshape") }
+                .tag(RootTab.settings)
+        }
+        .tint(Theme.focus)
+        .modelContainer(model.container)
+        .onReceive(NotificationCenter.default.publisher(for: .timeezStartRoutine)) { note in
+            guard let id = note.object as? UUID else { return }
+            startRoutine(id)
+        }
+    }
+
+    /// Lancement depuis l'action « Démarrer » d'un rappel de routine.
+    private func startRoutine(_ id: UUID) {
+        let context = model.container.mainContext
+        let descriptor = FetchDescriptor<RoutineRecord>(predicate: #Predicate { $0.id == id })
+        guard let routine = try? context.fetch(descriptor).first else { return }
+        model.store.begin(routine.config())
+        tab = .timer
+    }
+}
+#endif
+
+#if os(watchOS)
+/// Apple Watch : templates favoris → écran du timer.
+public struct WatchRootView: View {
+    let model: AppModel
+    @State private var showingTimer: Bool
+
+    public init(model: AppModel) {
+        self.model = model
+        let s = model.store.snapshot
+        _showingTimer = State(initialValue: !s.isOver && s.sessionStartedAt != nil)
+    }
+
+    public var body: some View {
+        NavigationStack {
+            WatchHomeList(store: model.store) { showingTimer = true }
+                .navigationDestination(isPresented: $showingTimer) {
+                    TimerScreen(store: model.store)
+                }
+        }
+        .tint(Theme.focus)
+        .modelContainer(model.container)
+    }
+}
+
+struct WatchHomeList: View {
+    var store: TimerStore
+    var onStart: () -> Void
+    @Query(filter: #Predicate<TemplateRecord> { $0.isFavorite }, sort: \TemplateRecord.sortIndex) private var favorites: [TemplateRecord]
+    @Query(sort: \RoutineRecord.sortIndex) private var routines: [RoutineRecord]
+
+    var body: some View {
+        List {
+            if !store.snapshot.isOver, store.snapshot.sessionStartedAt != nil {
+                Button(action: onStart) {
+                    Label("En cours", systemImage: "waveform")
+                        .foregroundStyle(Theme.accent(for: store.snapshot.phase))
+                }
+            }
+            Section("Favoris") {
+                ForEach(favorites) { template in
+                    Button {
+                        store.begin(template.config())
+                        onStart()
+                    } label: {
+                        HStack {
+                            Image(systemName: template.symbol).foregroundStyle(Theme.color(hex: template.colorHex))
+                            VStack(alignment: .leading) {
+                                Text(template.name)
+                                Text(template.summary).font(.caption2).foregroundStyle(Theme.textSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+            Section("Lancement rapide") {
+                Button { store.beginQuick(mode: .pomodoro); onStart() } label: { Label("Pomodoro", systemImage: "timer") }
+                Button { store.beginQuick(mode: .flowmodoro); onStart() } label: { Label("Flowmodoro", systemImage: "water.waves") }
+            }
+            if !routines.isEmpty {
+                Section("Routines") {
+                    ForEach(routines) { routine in
+                        Button {
+                            store.begin(routine.config())
+                            onStart()
+                        } label: {
+                            Label(routine.name, systemImage: routine.symbol)
+                        }
+                    }
+                }
+            }
+            NavigationLink {
+                SettingsScreen(store: store, showsDoneButton: false)
+            } label: {
+                Label("Réglages", systemImage: "gearshape")
+            }
+        }
+        .navigationTitle("Timeez")
+    }
+}
+#endif
+
+public extension Notification.Name {
+    /// Demande de lancement d'une routine (action « Démarrer » d'un rappel). `object` : l'identifiant.
+    static let timeezStartRoutine = Notification.Name("timeez.startRoutine")
+}

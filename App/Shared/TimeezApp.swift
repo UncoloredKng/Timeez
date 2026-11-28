@@ -14,18 +14,18 @@ struct TimeezApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     #endif
     @Environment(\.scenePhase) private var scenePhase
-    @State private var store = AppEnvironment.makeStore()
+    @State private var model = AppModel(store: AppEnvironment.makeStore())
 
     var body: some Scene {
         WindowGroup {
-            TimerScreen(store: store)
-                .onAppear { store.start() }
+            RootView(model: model)
+                .onAppear { model.store.start() }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { store.refresh() }
+                    if phase == .active { model.store.refresh() }
                 }
         }
         #if os(macOS)
-        .defaultSize(width: 420, height: 560)
+        .defaultSize(width: 480, height: 680)
         .windowResizability(.contentMinSize)
         #endif
     }

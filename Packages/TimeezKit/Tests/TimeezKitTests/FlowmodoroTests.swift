@@ -46,8 +46,8 @@ final class FlowmodoroTests: XCTestCase {
 
     func testBreakIsClampedBetweenMinimumAndMaximum() {
         let settings = FlowmodoroSettings()
-        XCTAssertEqual(settings.breakDuration(forFocus: 0), 60)
-        XCTAssertEqual(settings.breakDuration(forFocus: 2 * 60), 60)
+        XCTAssertEqual(settings.breakDuration(forFocus: 0), 2 * 60)
+        XCTAssertEqual(settings.breakDuration(forFocus: 2 * 60), 2 * 60)
         XCTAssertEqual(settings.breakDuration(forFocus: 25 * 60), 5 * 60)
         XCTAssertEqual(settings.breakDuration(forFocus: 4 * 3600), 30 * 60)
     }
@@ -85,8 +85,11 @@ final class FlowmodoroTests: XCTestCase {
         let prefs = try JSONDecoder().decode(Preferences.self, from: Data(json.utf8))
         XCTAssertEqual(prefs.mode, .pomodoro)
         XCTAssertEqual(prefs.pomodoro.focusMinutes, 30)
-        XCTAssertEqual(prefs.flowmodoro, .standard)
-        XCTAssertTrue(prefs.autoStartNext)
+        XCTAssertEqual(prefs.flowmodoro.breakRatio, 5)
+        // L'ancien « Enchaîner automatiquement » est réparti sur les nouveaux réglages.
+        XCTAssertTrue(prefs.pomodoro.autoStartBreak)
+        XCTAssertTrue(prefs.pomodoro.autoStartFocus)
+        XCTAssertTrue(prefs.flowmodoro.autoStartFocus)
     }
 
     func testPreferencesRoundTrip() throws {
@@ -114,17 +117,16 @@ final class FlowmodoroTests: XCTestCase {
     }
 
     @MainActor
-    func testSwitchingModeWhileRunningWaitsForNextFocus() {
+    func testChangingQuickLaunchModeNeverInterruptsARunningSession() {
         let store = makeStore()
         store.send(.start, now: t0)
         store.updatePreferences { $0.mode = .flowmodoro }
-        XCTAssertEqual(store.snapshot.mode, .pomodoro, "La phase en cours n'est pas interrompue")
-        store.send(.advance(autoStart: false), now: t0.addingTimeInterval(25 * 60))
-        XCTAssertEqual(store.snapshot.phase, .shortBreak)
+        XCTAssertEqual(store.snapshot.mode, .pomodoro, "La session en cours n'est pas interrompue")
+        store.send(.advance(autoStart: true), now: t0.addingTimeInterval(25 * 60))
         XCTAssertEqual(store.snapshot.mode, .pomodoro)
-        store.send(.advance(autoStart: true), now: t0.addingTimeInterval(30 * 60))
+        // Le prochain lancement rapide utilise le nouveau mode.
+        store.beginQuick(now: t0.addingTimeInterval(40 * 60))
         XCTAssertEqual(store.snapshot.mode, .flowmodoro)
-        XCTAssertEqual(store.snapshot.phase, .focus)
         XCTAssertNil(store.snapshot.plannedDuration)
         XCTAssertTrue(store.snapshot.isRunning)
     }

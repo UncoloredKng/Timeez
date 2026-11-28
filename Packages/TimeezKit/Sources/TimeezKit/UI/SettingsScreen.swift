@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// Réglages du timer (synchronisés via iCloud entre les appareils quand la synchro est active).
+/// Réglages : lancement rapide, équilibre (objectif, plafond, pauses), à propos.
 public struct SettingsScreen: View {
     @Bindable var store: TimerStore
+    var showsDoneButton: Bool
     @Environment(\.dismiss) private var dismiss
 
-    public init(store: TimerStore) {
+    public init(store: TimerStore, showsDoneButton: Bool = true) {
         self.store = store
+        self.showsDoneButton = showsDoneButton
     }
 
     public var body: some View {
@@ -14,53 +16,58 @@ public struct SettingsScreen: View {
             Form {
                 Section {
                     Picker("Méthode", selection: binding(\.mode)) {
-                        ForEach(TimerMode.allCases, id: \.self) { mode in
+                        ForEach(TimerMode.focusModes, id: \.self) { mode in
                             Text(mode.title).tag(mode)
                         }
                     }
                     #if !os(watchOS)
                     .pickerStyle(.segmented)
                     #endif
+                } header: {
+                    Text("Lancement rapide")
                 } footer: {
-                    if store.preferences.mode != store.snapshot.mode {
-                        Text("Le changement s'appliquera au prochain focus.")
-                    }
+                    Text("Réglages utilisés quand tu lances une session sans template.")
                 }
                 switch store.preferences.mode {
-                case .pomodoro:
-                    Section("Durées (minutes)") {
-                        minutesStepper("Focus", value: \.focusMinutes, range: 5...120, step: 5)
-                        minutesStepper("Petite pause", value: \.shortBreakMinutes, range: 1...30, step: 1)
-                        minutesStepper("Grande pause", value: \.longBreakMinutes, range: 5...60, step: 5)
+                case .flowmodoro: FlowmodoroSettingsSections(settings: binding(\.flowmodoro))
+                default: PomodoroSettingsSections(settings: binding(\.pomodoro))
+                }
+
+                Section {
+                    MinutesStepper(title: "Objectif quotidien", value: binding(\.dailyGoalMinutes), range: Preferences.goalRange, step: 30)
+                    Toggle("Plafond quotidien", isOn: Binding(
+                        get: { store.preferences.dailyCapMinutes != nil },
+                        set: { on in store.updatePreferences { $0.dailyCapMinutes = on ? max(360, $0.dailyGoalMinutes + 60) : nil } }
+                    ))
+                    if let cap = store.preferences.dailyCapMinutes {
+                        MinutesStepper(title: "Au-delà de", value: Binding(get: { cap }, set: { v in store.updatePreferences { $0.dailyCapMinutes = v } }), range: Preferences.goalRange, step: 30)
                     }
-                    Section("Cycle") {
-                        Stepper(value: binding(\.pomodoro.focusesBeforeLongBreak), in: 2...8) {
-                            LabeledContent("Focus avant la grande pause", value: "\(store.preferences.pomodoro.focusesBeforeLongBreak)")
-                        }
-                        Toggle("Enchaîner automatiquement", isOn: binding(\.autoStartNext))
-                    }
-                case .flowmodoro:
+                    Toggle("Alerte après 2 h sans vraie pause", isOn: binding(\.breakReminderEnabled))
+                } header: {
+                    Text("Équilibre")
+                } footer: {
+                    Text("Timeez te félicite quand l'objectif est atteint et te suggère, en douceur, de t'arrêter au-delà du plafond.")
+                }
+
+                if !store.snapshot.isOver, store.snapshot.sessionStartedAt != nil {
                     Section {
-                        Stepper(value: binding(\.flowmodoro.breakRatio), in: FlowmodoroSettings.ratioRange, step: 1) {
-                            LabeledContent("Pause = focus ÷", value: "\(Int(store.preferences.flowmodoro.breakRatio))")
+                        Button("Arrêter la session en cours", role: .destructive) {
+                            store.send(.stop)
                         }
-                        Toggle("Reprendre le focus après la pause", isOn: binding(\.autoStartNext))
-                    } header: {
-                        Text("Flowmodoro")
-                    } footer: {
-                        Text(flowmodoroExample)
                     }
                 }
-                Section {
-                    Button("Recommencer le cycle", role: .destructive) {
-                        store.send(.restartCycle)
-                    }
+
+                Section("À propos") {
+                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
+                    LabeledContent("Synchro iCloud", value: syncLabel)
                 }
             }
             .navigationTitle("Réglages")
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("OK") { dismiss() }
+                if showsDoneButton {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("OK") { dismiss() }
+                    }
                 }
             }
             #if os(macOS)
@@ -71,16 +78,13 @@ public struct SettingsScreen: View {
         .tint(Theme.focus)
     }
 
-    private var flowmodoroExample: String {
-        let settings = store.preferences.flowmodoro
-        let example = Int((settings.breakDuration(forFocus: 50 * 60) / 60).rounded())
-        return String(localized: "Le focus compte vers le haut. Touche Pause quand tu décroches : 50 min de focus donnent \(example) min de pause (entre \(Int(settings.minimumBreakMinutes)) et \(Int(settings.maximumBreakMinutes)) min).")
-    }
-
-    private func minutesStepper(_ title: LocalizedStringKey, value: WritableKeyPath<PomodoroSettings, Double>, range: ClosedRange<Double>, step: Double) -> some View {
-        let binding = binding((\Preferences.pomodoro).appending(path: value))
-        return Stepper(value: binding, in: range, step: step) {
-            LabeledContent(title, value: "\(Int(binding.wrappedValue))")
+    private var syncLabel: String {
+        switch store.syncStatus {
+        case .disabled: String(localized: "Désactivée")
+        case .accountUnavailable: String(localized: "Compte indisponible")
+        case .error: String(localized: "Erreur")
+        case .syncing: String(localized: "En cours…")
+        case .idle, .upToDate: String(localized: "Active")
         }
     }
 

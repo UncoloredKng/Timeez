@@ -54,7 +54,8 @@ final class TimerEngineTests: XCTestCase {
             phases.append(s.phase)
         }
         XCTAssertEqual(phases, [.shortBreak, .focus, .shortBreak, .focus, .shortBreak, .focus, .longBreak, .focus])
-        XCTAssertEqual(s.completedFocusCount, 0)
+        // Le compteur couvre toute la session (sert au nombre total de sessions).
+        XCTAssertEqual(s.completedFocusCount, 4)
     }
 
     func testAdvanceWithAutoStart() {

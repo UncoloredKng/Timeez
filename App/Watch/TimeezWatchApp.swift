@@ -6,17 +6,17 @@ import TimeezKit
 struct TimeezWatchApp: App {
     @WKApplicationDelegateAdaptor(WatchAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
-    @State private var store = AppEnvironment.makeStore()
+    @State private var model = AppModel(store: AppEnvironment.makeStore())
 
     var body: some Scene {
         WindowGroup {
-            TimerScreen(store: store)
+            WatchRootView(model: model)
                 .onAppear {
-                    store.onPhaseFinished = { _ in WKInterfaceDevice.current().play(.notification) }
-                    store.start()
+                    model.store.onPhaseFinished = { _ in WKInterfaceDevice.current().play(.notification) }
+                    model.store.start()
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { store.refresh() }
+                    if phase == .active { model.store.refresh() }
                 }
         }
     }

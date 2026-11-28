@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// Écran principal, partagé entre iPhone, iPad, Mac et Apple Watch.
+/// Écran du timer, partagé entre iPhone, iPad, Mac et Apple Watch.
 public struct TimerScreen: View {
     @Bindable var store: TimerStore
     @State private var showingSettings = false
+    @State private var editingDetails = false
+    @State private var savingTemplate: IdentifiedDraft?
 
     public init(store: TimerStore) {
         self.store = store
@@ -18,12 +20,36 @@ public struct TimerScreen: View {
         .background(Theme.background.ignoresSafeArea())
         .animation(.easeInOut(duration: 0.4), value: store.snapshot.phase)
         .sheet(isPresented: $showingSettings) {
+            #if os(watchOS)
+            WatchSessionOptions(store: store)
+            #else
             SettingsScreen(store: store)
+            #endif
+        }
+        .sheet(isPresented: $editingDetails) {
+            SessionDetailsSheet(intention: store.snapshot.config.intention, tag: store.snapshot.config.tag) { intention, tag in
+                store.updateSessionDetails(intention: intention, tag: tag)
+            }
+        }
+        .sheet(item: $savingTemplate) { item in
+            TemplateEditorView(record: nil, draft: item.draft)
         }
     }
 
     @ViewBuilder
     private func content(now: Date) -> some View {
+        let snapshot = store.snapshot
+        if snapshot.isOver {
+            SessionEndView(store: store) { savingTemplate = IdentifiedDraft(draft: TemplateDraft(config: snapshot.config)) }
+        } else if snapshot.mode == .routine {
+            RoutineRunView(store: store, now: now)
+        } else {
+            timer(now: now)
+        }
+    }
+
+    @ViewBuilder
+    private func timer(now: Date) -> some View {
         let snapshot = store.snapshot
         let accent = Theme.accent(for: snapshot.phase)
         let finished = snapshot.isFinished(at: now)
@@ -36,7 +62,7 @@ public struct TimerScreen: View {
                     Text(timeText(snapshot, now: now))
                         .font(Theme.timeFont(size: 30))
                         .foregroundStyle(Theme.textPrimary)
-                    Text(snapshot.phase.title)
+                    Text(phaseTitle(snapshot))
                         .font(.caption2)
                         .foregroundStyle(accent)
                     if let earned = store.earnedBreak(at: now) {
@@ -51,32 +77,24 @@ public struct TimerScreen: View {
                 PrimaryButton(label: primaryLabel(snapshot, finished: finished), symbol: primarySymbol(snapshot, finished: finished), color: accent, compact: true) {
                     store.primaryAction()
                 }
-                SecondaryButton(symbol: "forward.end.fill") { store.send(.advance(autoStart: false)) }
+                SecondaryButton(symbol: "forward.end.fill") { store.send(.skip(autoStart: false)) }
             }
         }
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .topLeading) {
-            Button {
-                showingSettings = true
-            } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.textSecondary)
-                    .frame(width: 32, height: 32)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showingSettings = true } label: { Image(systemName: "ellipsis") }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Réglages")
-            .ignoresSafeArea()
         }
         #else
-        VStack(spacing: 32) {
+        VStack(spacing: 24) {
             header
             Spacer(minLength: 0)
             ZStack {
                 ProgressRing(progress: snapshot.progress(at: now), color: accent, lineWidth: 14)
                 VStack(spacing: 10) {
-                    Label(snapshot.phase.title, systemImage: snapshot.phase.symbol)
+                    Label(phaseTitle(snapshot), systemImage: snapshot.phase.symbol)
                         .font(.system(.headline, design: .rounded))
                         .foregroundStyle(accent)
                     Text(timeText(snapshot, now: now))
@@ -88,13 +106,19 @@ public struct TimerScreen: View {
                             .font(.system(.subheadline, design: .rounded))
                             .foregroundStyle(Theme.textSecondary)
                     } else if snapshot.mode == .pomodoro {
-                        CycleDots(completed: cycleProgress(snapshot), total: store.preferences.pomodoro.focusesBeforeLongBreak, color: accent)
+                        CycleDots(completed: cycleProgress(snapshot), total: cycleLength(snapshot), color: accent)
+                        if let total = snapshot.config.pomodoro.totalSessions {
+                            Text("Session \(min(snapshot.completedFocusCount + (snapshot.phase == .focus ? 1 : 0), total)) sur \(total)")
+                                .font(.system(.caption, design: .rounded))
+                                .foregroundStyle(Theme.textSecondary)
+                        }
                     }
                 }
             }
             .frame(maxWidth: 340, maxHeight: 340)
             .padding(.horizontal, 24)
             Spacer(minLength: 0)
+            WellbeingBanner(store: store, now: now)
             HStack(spacing: 28) {
                 SecondaryButton(symbol: "arrow.counterclockwise") { store.send(.reset) }
                     .help("Recommencer la phase")
@@ -102,10 +126,11 @@ public struct TimerScreen: View {
                     store.primaryAction()
                 }
                 .keyboardShortcut(.space, modifiers: [])
-                SecondaryButton(symbol: "forward.end.fill") { store.send(.advance(autoStart: false)) }
+                SecondaryButton(symbol: "forward.end.fill") { store.send(.skip(autoStart: false)) }
                     .help("Passer à la phase suivante")
             }
-            .padding(.bottom, 24)
+            SessionExtrasRow(store: store)
+                .padding(.bottom, 12)
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -114,33 +139,48 @@ public struct TimerScreen: View {
 
     #if !os(watchOS)
     private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Timeez")
-                    .font(.system(.title3, design: .rounded).weight(.semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                Text(store.snapshot.mode.title)
-                    .font(.system(.caption, design: .rounded))
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            Spacer()
-            SyncBadge(status: store.syncStatus)
+        let config = store.snapshot.config
+        return HStack(alignment: .top) {
             Button {
-                showingSettings = true
+                editingDetails = true
             } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.title3)
-                    .foregroundStyle(Theme.textSecondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(config.title.isEmpty ? String(localized: "Timeez") : config.title)
+                        .font(.system(.title3, design: .rounded).weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                    HStack(spacing: 6) {
+                        if let tag = config.tag {
+                            TagChip(tag: tag)
+                        }
+                        Text(config.intention.isEmpty ? String(localized: "Ajouter une intention") : config.intention)
+                            .font(.system(.subheadline, design: .rounded))
+                            .foregroundStyle(config.intention.isEmpty ? Theme.textSecondary.opacity(0.7) : Theme.textSecondary)
+                            .lineLimit(1)
+                        Image(systemName: "pencil").font(.caption2).foregroundStyle(Theme.textSecondary.opacity(0.7))
+                    }
+                }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Réglages")
+            Spacer()
+            SyncBadge(status: store.syncStatus)
         }
     }
     #endif
 
+    private func cycleLength(_ snapshot: TimerSnapshot) -> Int {
+        let p = snapshot.config.pomodoro
+        return p.longBreakEnabled ? p.focusesBeforeLongBreak : min(p.totalSessions ?? 4, 10)
+    }
+
     private func cycleProgress(_ snapshot: TimerSnapshot) -> Int {
-        let total = store.preferences.pomodoro.focusesBeforeLongBreak
-        return snapshot.phase == .longBreak ? total : snapshot.completedFocusCount % total
+        let total = cycleLength(snapshot)
+        if snapshot.phase == .longBreak { return total }
+        return snapshot.completedFocusCount % total
+    }
+
+    private func phaseTitle(_ snapshot: TimerSnapshot) -> LocalizedStringKey {
+        if snapshot.mode == .flowmodoro, snapshot.phase.isBreak { return "Pause" }
+        return snapshot.phase.title
     }
 
     private func timeText(_ snapshot: TimerSnapshot, now: Date) -> String {
@@ -152,21 +192,22 @@ public struct TimerScreen: View {
 
     private func primaryLabel(_ snapshot: TimerSnapshot, finished: Bool) -> LocalizedStringKey {
         if finished { return snapshot.phase == .focus ? "Pause" : "Focus" }
-        if isFlowFocus(snapshot), snapshot.isRunning { return "Pause" }
+        if store.primaryEndsPhase { return "Pause" }
         if snapshot.isRunning { return "Pause" }
         return snapshot.isPaused ? "Reprendre" : "Démarrer"
     }
 
-    /// Focus Flowmodoro : « Pause » lance la pause calculée au lieu de figer le timer.
-    private func isFlowFocus(_ snapshot: TimerSnapshot) -> Bool {
-        snapshot.mode == .flowmodoro && snapshot.phase == .focus
-    }
-
     private func primarySymbol(_ snapshot: TimerSnapshot, finished: Bool) -> String {
         if finished { return "arrow.right" }
-        if isFlowFocus(snapshot), snapshot.isRunning { return "cup.and.saucer.fill" }
+        if store.primaryEndsPhase { return "cup.and.saucer.fill" }
         return snapshot.isRunning ? "pause.fill" : "play.fill"
     }
+}
+
+/// Brouillon identifiable pour `.sheet(item:)`.
+struct IdentifiedDraft: Identifiable {
+    let id = UUID()
+    var draft: TemplateDraft
 }
 
 // MARK: - Composants
@@ -281,6 +322,22 @@ struct SyncBadge: View {
     }
 }
 
-#Preview {
-    TimerScreen(store: TimerStore(notifier: nil))
+
+#if os(watchOS)
+/// Options de session sur la montre : prolonger, arrêter.
+struct WatchSessionOptions: View {
+    var store: TimerStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            if store.snapshot.plannedDuration != nil {
+                Button("+1 min") { store.send(.extend(60)); dismiss() }
+                Button("+5 min") { store.send(.extend(300)); dismiss() }
+                Button("+10 min") { store.send(.extend(600)); dismiss() }
+            }
+            Button("Arrêter la session", role: .destructive) { store.send(.stop); dismiss() }
+        }
+    }
 }
+#endif

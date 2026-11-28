@@ -17,13 +17,32 @@ public enum Theme {
     public static let focus = Color.dynamic(light: 0xD9704F, dark: 0xE8865F)
     public static let shortBreak = Color.dynamic(light: 0x7FA287, dark: 0x93B89B)
     public static let longBreak = Color.dynamic(light: 0x6F92A8, dark: 0x8AAEC4)
+    public static let step = Color.dynamic(light: 0xC0954F, dark: 0xD8B06A)
+    public static let success = Color.dynamic(light: 0x6E9A76, dark: 0x93B89B)
 
     public static func accent(for phase: Phase) -> Color {
         switch phase {
         case .focus: focus
         case .shortBreak: shortBreak
         case .longBreak: longBreak
+        case .step: step
         }
+    }
+
+    /// Couleurs proposées pour les templates et les routines.
+    public static let palette: [Int] = [0xD9704F, 0x7FA287, 0x6F92A8, 0xC0954F, 0x9C6B8E, 0x8A7B6F, 0xC65D6E, 0x5E8C8A]
+
+    /// Icônes proposées pour les templates, routines et étapes.
+    public static let symbols: [String] = [
+        "flame.fill", "brain.head.profile", "book.fill", "envelope.fill", "pencil", "laptopcomputer",
+        "lightbulb.fill", "paintbrush.fill", "music.note", "figure.run", "dumbbell.fill", "figure.yoga",
+        "sun.max.fill", "moon.fill", "cup.and.saucer.fill", "leaf.fill", "drop.fill", "bed.double.fill",
+        "checkmark.circle", "timer", "wind", "heart.fill", "house.fill", "cart.fill",
+        "shower.fill", "fork.knife", "list.bullet", "calendar", "phone.fill", "star.fill",
+    ]
+
+    public static func color(hex: Int) -> Color {
+        Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 
     public static func timeFont(size: CGFloat) -> Font {
@@ -37,6 +56,7 @@ extension Phase {
         case .focus: "Focus"
         case .shortBreak: "Petite pause"
         case .longBreak: "Grande pause"
+        case .step: "Étape"
         }
     }
 
@@ -45,6 +65,7 @@ extension Phase {
         case .focus: "flame.fill"
         case .shortBreak: "cup.and.saucer.fill"
         case .longBreak: "leaf.fill"
+        case .step: "checkmark.circle"
         }
     }
 }
@@ -54,6 +75,7 @@ extension TimerMode {
         switch self {
         case .pomodoro: "Pomodoro"
         case .flowmodoro: "Flowmodoro"
+        case .routine: "Routine"
         }
     }
 }
