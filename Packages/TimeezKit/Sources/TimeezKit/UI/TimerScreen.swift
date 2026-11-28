@@ -50,6 +50,7 @@ public struct TimerScreen: View {
             }
         }
         .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         #else
         VStack(spacing: 32) {
             header
