@@ -222,3 +222,10 @@ public final class SegmentRecord {
 
     public var phase: Phase { Phase(rawValue: phaseRaw) ?? .focus }
 }
+
+extension SegmentRecord {
+    /// Vue « statistiques » du segment (l'étiquette vient de la session).
+    public var statSegment: StatSegment {
+        StatSegment(phase: phase, start: startedAt, end: endedAt, duration: duration, tag: session?.tag, skipped: skipped)
+    }
+}

@@ -3,8 +3,19 @@ import SwiftData
 
 /// Liste des sessions passées, regroupées par jour.
 struct HistoryList: View {
-    @Query(sort: \SessionRecord.startedAt, order: .reverse) private var sessions: [SessionRecord]
+    @Query private var sessions: [SessionRecord]
     var limit: Int?
+
+    /// Sessions d'un intervalle (ou toutes).
+    init(interval: DateInterval? = nil, limit: Int? = nil) {
+        self.limit = limit
+        if let interval {
+            let start = interval.start, end = interval.end
+            _sessions = Query(filter: #Predicate<SessionRecord> { $0.startedAt >= start && $0.startedAt < end }, sort: \SessionRecord.startedAt, order: .reverse)
+        } else {
+            _sessions = Query(sort: \SessionRecord.startedAt, order: .reverse)
+        }
+    }
 
     var body: some View {
         let shown = limit.map { Array(sessions.prefix($0)) } ?? sessions
@@ -161,23 +172,3 @@ extension TimerMode {
     }
 }
 
-/// Onglet Bilan (les graphiques arrivent à l'étape C) : historique des sessions.
-public struct StatsView: View {
-    var store: TimerStore
-
-    public init(store: TimerStore) {
-        self.store = store
-    }
-
-    public var body: some View {
-        NavigationStack {
-            List {
-                HistoryList()
-            }
-            .scrollContentBackground(.hidden)
-            .background(Theme.background)
-            .navigationTitle("Bilan")
-        }
-        .tint(Theme.focus)
-    }
-}

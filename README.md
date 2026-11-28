@@ -3,22 +3,31 @@
 Minuteur de focus (Pomodoro et Flowmodoro) pour iPhone, iPad, Mac et Apple Watch,
 avec synchronisation en temps réel entre tous tes appareils via iCloud.
 
-## Ce qui est en place (v0.1)
+## Ce qui est en place (v0.2, version de test)
 
-- **Pomodoro classique** : focus 25 min, petite pause 5 min, grande pause 15 min tous les 4 focus (réglable).
-- **Flowmodoro** : le focus compte vers le haut ; touche « Pause » quand tu décroches et la pause
-  vaut le focus ÷ 5 (entre 1 et 30 min, ratio réglable). Choix du mode dans les réglages, y compris sur la montre.
-- **Une seule interface SwiftUI** partagée par l'iPhone, l'iPad, le Mac et l'Apple Watch.
-- **Synchronisation temps réel** via CloudKit : démarre sur le Mac, mets en pause depuis la montre.
-- **Réglages synchronisés** via iCloud (clé-valeur).
-- **Notification locale** à la fin de chaque phase, même app fermée.
-- Esthétique minimaliste et chaleureuse : crème, terracotta (focus), sauge (pause), mode sombre.
+- **Accueil en onglets** (Accueil, Timer, Bilan, Réglages) ; sur la montre, favoris puis timer.
+- **Pomodoro** complet : focus 1–180 min, pauses courte et longue (désactivable), sessions avant la
+  pause longue, nombre total de sessions ou illimité, enchaînements automatiques réglables.
+- **Flowmodoro** : le focus compte vers le haut ; « Pause » lance une pause = focus ÷ ratio, bornée
+  et arrondie, avec un rappel doux de focus long.
+- **Prolonger** (+1/+5/+10 min), Passer, Arrêter ; **intention** et **étiquette** par session.
+- **Templates** (créer, modifier, dupliquer, supprimer, favoris, réordonner) et lancement rapide
+  avec « Enregistrer comme template ».
+- **Routines** façon Routinery : tâches minutées ou à cocher, blocs de focus, respiration ;
+  planification (début ou fin visée) avec rappel « Démarrer » ; exécution pas à pas avec heure de
+  fin estimée, avance / retard, report en fin de routine ; résumé et suivi (série, 30 jours, écarts).
+- **Bilan** jour / semaine / mois (Swift Charts) : focus, pauses, ratio, étiquettes, plages horaires,
+  objectif quotidien et plafond, pauses sautées, alerte douce après 2 h sans vraie pause.
+- **Historique** local SwiftData (sessions + segments, réglages figés), modèles compatibles CloudKit.
+- Synchronisation iCloud prête mais désactivée (compte Apple Developer payant requis).
 
 ## Structure
 
 ```
 Packages/TimeezKit/          Cœur partagé (Swift Package)
-  Sources/TimeezKit/Core/    Modèle, moteur pur, stratégie Pomodoro, store
+  Sources/TimeezKit/Core/    Modèle, moteur pur, stratégies, routines, statistiques, store
+  Sources/TimeezKit/Persistence/  Modèles SwiftData, historique, contenu par défaut
+  Sources/TimeezKit/Routines/     Éditeur, rappels et suivi des routines
   Sources/TimeezKit/Sync/    Synchronisation CloudKit (CKSyncEngine)
   Sources/TimeezKit/UI/      Écrans SwiftUI + thème
   Tests/                     Tests unitaires du moteur

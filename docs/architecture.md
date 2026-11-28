@@ -69,22 +69,27 @@ de mode s'applique tout de suite si la phase n'a pas commencé, sinon au début 
 on n'interrompt jamais une phase en cours. `TimerStore.earnedBreak(at:)` donne la pause gagnée,
 affichée sous le chrono.
 
-## 5. Templates et routines (prévus, non implémentés)
+## 5. Sessions, templates et routines
 
-La vision complète de Timeez compte trois piliers : Pomodoro, Flowmodoro, et routines
-(type matin / soir, avec une suite de tâches chronométrées). S'y ajoutent des templates
-réutilisables. Le squelette reste compatible :
+- **`SessionConfig`** : tout ce qu'il faut pour lancer une session (mode, réglages Pomodoro /
+  Flowmodoro, routine, titre, intention, étiquette, template d'origine). Il est copié dans le
+  `TimerSnapshot` : la session en cours ne dépend plus des réglages globaux, et l'historique en
+  garde une copie figée (modifier un template ne réécrit pas le passé).
+- **Templates** (`TemplateRecord`) et **routines** (`RoutineRecord`) sont des modèles SwiftData ;
+  les réglages et les étapes y sont stockés en JSON, pour évoluer sans migration.
+- **Routines** : `RoutinePlan.expand` déplie les étapes en `RoutineItem` exécutables (un bloc
+  Pomodoro donne focus, pause, focus…). Le snapshot garde la liste (`routineItems`, `itemIndex`) :
+  « Reporter » déplace l'élément à la fin, `scheduleDelta` cumule l'avance ou le retard.
+  `RoutineStrategy` enchaîne les éléments ; la pause d'un bloc Flowmodoro est calculée à la volée.
+- **Planification** : `RoutineSchedule` (jours, heure de début ou de fin visée) ; `RoutineReminders`
+  programme des notifications locales répétées avec l'action « Démarrer ».
 
-- **Templates** : un template = un `TimerMode` + ses réglages (ex. `PomodoroSettings`,
-  `FlowmodoroSettings`) + un nom et une icône. Ils seront stockés en CloudKit comme
-  enregistrements séparés (`Template`), et une session démarrée depuis un template copie ses
-  réglages dans la stratégie active.
-- **Routines** : une routine = une liste ordonnée d'étapes (titre, durée prévue ou libre).
-  Elle se pilote avec le même `TimerSnapshot` : chaque étape est une « phase » dont
-  `plannedDuration` vient de la routine. Il faudra ajouter au modèle un identifiant de routine
-  et l'index de l'étape courante (le payload JSON évolue sans migration CloudKit), et une
-  `RoutineStrategy` qui renvoie l'étape suivante.
-- **Historique** : chaque phase terminée pourra être enregistrée (`Session` en CloudKit) pour
-  les statistiques travail / repos par jour, semaine et mois.
+## 6. Historique et bilan
 
-La synchronisation, le moteur et l'interface du timer restent les mêmes pour les trois modes.
+- `HistoryLog.events` (fonction pure) déduit d'une transition d'état les événements à enregistrer :
+  début de session, segment terminé (durée réelle, sautée ou non), fin de session (complète ou
+  arrêtée). `HistoryStore` les écrit dans SwiftData (`SessionRecord`, `SegmentRecord`).
+- `StatsEngine.summarize` agrège les segments sur un jour, une semaine ou un mois (répartition au
+  prorata entre heures et jours) ; `DailyGoalStatus` évalue l'objectif et le plafond ;
+  `BreakTracker` suit le temps passé sans vraie pause ; `RoutineAnalytics` calcule série,
+  complétion sur 30 jours et écart moyen par étape. Tout est testé dans `TimeezKitTests`.
