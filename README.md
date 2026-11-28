@@ -1,11 +1,13 @@
 # Timeez
 
-Minuteur de focus (Pomodoro, puis Flowmodoro) pour iPhone, iPad, Mac et Apple Watch,
+Minuteur de focus (Pomodoro et Flowmodoro) pour iPhone, iPad, Mac et Apple Watch,
 avec synchronisation en temps réel entre tous tes appareils via iCloud.
 
 ## Ce qui est en place (v0.1)
 
 - **Pomodoro classique** : focus 25 min, petite pause 5 min, grande pause 15 min tous les 4 focus (réglable).
+- **Flowmodoro** : le focus compte vers le haut ; touche « Pause » quand tu décroches et la pause
+  vaut le focus ÷ 5 (entre 1 et 30 min, ratio réglable). Choix du mode dans les réglages, y compris sur la montre.
 - **Une seule interface SwiftUI** partagée par l'iPhone, l'iPad, le Mac et l'Apple Watch.
 - **Synchronisation temps réel** via CloudKit : démarre sur le Mac, mets en pause depuis la montre.
 - **Réglages synchronisés** via iCloud (clé-valeur).
@@ -24,7 +26,7 @@ App/Shared/                  App iPhone/iPad + Mac
 App/Watch/                   App Apple Watch
 App/Config/                  Entitlements (iCloud, push)
 project.yml                  Définition du projet Xcode (XcodeGen)
-docs/architecture.md         Choix techniques et place du Flowmodoro
+docs/architecture.md         Choix techniques, stratégies Pomodoro / Flowmodoro
 ```
 
 ## Lancer le projet sur ton Mac

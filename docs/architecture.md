@@ -41,7 +41,7 @@ ne dépend de rien (ni UI, ni réseau). Il est couvert par des tests unitaires.
 Pistes pour plus tard : WatchConnectivity entre iPhone et montre pour une latence quasi nulle,
 Live Activity / Dynamic Island, widgets, complication de montre.
 
-## 4. Place du Flowmodoro (non implémenté)
+## 4. Pomodoro et Flowmodoro : les stratégies
 
 Tout passe par le protocole `SessionStrategy` :
 
@@ -53,14 +53,21 @@ protocol SessionStrategy {
 }
 ```
 
-Une future `FlowmodoroStrategy` :
+- `PomodoroStrategy` : durées fixes, grande pause tous les N focus.
+- `FlowmodoroStrategy` (réglages `FlowmodoroSettings`) :
+  - le focus n'a pas de durée (`nil`) → le timer compte vers le haut ;
+  - le bouton « Pause » pendant le focus fait `advance(autoStart: true)` : la pause démarre aussitôt ;
+  - pause = `focusElapsed / breakRatio` (ratio 5 par défaut, réglable de 2 à 10), bornée entre
+    1 et 30 min ; le temps où le focus était figé ne compte pas ;
+  - après la pause, nouveau focus ouvert (toujours en petite pause, pas de grande pause).
 
-- renverra `nil` pour la durée du focus → le timer compte vers le haut (déjà géré par `TimerSnapshot`) ;
-- recevra `focusElapsed` (temps réellement concentré) au moment où l'utilisateur décide de faire une pause ;
-- calculera la pause, par exemple `focusElapsed / 5`, ou selon des paliers à définir ensemble.
+Le mode choisi vit dans `Preferences.mode`, à côté de `pomodoro` et `flowmodoro`. Le décodage
+des préférences est tolérant : les préférences enregistrées avant le Flowmodoro restent lisibles.
 
-Le modèle, la synchronisation et l'interface n'auront pas à changer, seulement la stratégie
-et un sélecteur de mode dans les réglages.
+`TimerStore.strategy` suit le mode **du snapshot en cours**, pas celui des réglages. Un changement
+de mode s'applique tout de suite si la phase n'a pas commencé, sinon au début du prochain focus :
+on n'interrompt jamais une phase en cours. `TimerStore.earnedBreak(at:)` donne la pause gagnée,
+affichée sous le chrono.
 
 ## 5. Templates et routines (prévus, non implémentés)
 
@@ -69,7 +76,7 @@ La vision complète de Timeez compte trois piliers : Pomodoro, Flowmodoro, et ro
 réutilisables. Le squelette reste compatible :
 
 - **Templates** : un template = un `TimerMode` + ses réglages (ex. `PomodoroSettings`,
-  futurs `FlowmodoroSettings`) + un nom et une icône. Ils seront stockés en CloudKit comme
+  `FlowmodoroSettings`) + un nom et une icône. Ils seront stockés en CloudKit comme
   enregistrements séparés (`Template`), et une session démarrée depuis un template copie ses
   réglages dans la stratégie active.
 - **Routines** : une routine = une liste ordonnée d'étapes (titre, durée prévue ou libre).

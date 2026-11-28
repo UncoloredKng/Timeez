@@ -49,9 +49,19 @@ extension Phase {
     }
 }
 
+extension TimerMode {
+    public var title: LocalizedStringKey {
+        switch self {
+        case .pomodoro: "Pomodoro"
+        case .flowmodoro: "Flowmodoro"
+        }
+    }
+}
+
 /// Formate une durée en « 24:59 » ou « 1:02:03 ».
-public func formatDuration(_ interval: TimeInterval) -> String {
-    let total = Int(interval.rounded(.up))
+/// Arrondi vers le haut pour un compte à rebours, vers le bas pour un temps écoulé.
+public func formatDuration(_ interval: TimeInterval, countingUp: Bool = false) -> String {
+    let total = Int(max(0, interval).rounded(countingUp ? .down : .up))
     let h = total / 3600, m = (total % 3600) / 60, s = total % 60
     return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%02d:%02d", m, s)
 }

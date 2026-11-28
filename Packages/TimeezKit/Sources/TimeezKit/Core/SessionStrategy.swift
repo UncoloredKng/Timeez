@@ -2,9 +2,8 @@ import Foundation
 
 /// Décide de l'enchaînement des phases et de leur durée.
 ///
-/// C'est le point d'extension prévu pour le Flowmodoro : une future
-/// `FlowmodoroStrategy` renverra un focus sans durée (`nil`, compte vers le haut)
-/// et une pause calculée à partir du temps de focus réellement effectué.
+/// Deux implémentations : `PomodoroStrategy` (durées fixes) et `FlowmodoroStrategy`
+/// (focus sans durée qui compte vers le haut, pause calculée à partir du focus effectué).
 public protocol SessionStrategy: Sendable {
     var mode: TimerMode { get }
 
@@ -72,4 +71,63 @@ public struct PomodoroStrategy: SessionStrategy {
     }
 }
 
-// FlowmodoroStrategy : volontairement non implémentée (voir docs/architecture.md).
+/// Réglages du Flowmodoro.
+public struct FlowmodoroSettings: Codable, Equatable, Sendable {
+    /// Plages autorisées pour le ratio dans l'interface.
+    public static let ratioRange: ClosedRange<Double> = 2...10
+
+    /// La pause vaut le temps de focus divisé par ce ratio (5 : 50 min de focus → 10 min de pause).
+    public var breakRatio: Double
+    /// Pause minimale, même après un focus très court.
+    public var minimumBreakMinutes: Double
+    /// Pause maximale, même après un très long focus.
+    public var maximumBreakMinutes: Double
+
+    public init(breakRatio: Double = 5, minimumBreakMinutes: Double = 1, maximumBreakMinutes: Double = 30) {
+        self.breakRatio = min(max(breakRatio, Self.ratioRange.lowerBound), Self.ratioRange.upperBound)
+        self.minimumBreakMinutes = max(0, minimumBreakMinutes)
+        self.maximumBreakMinutes = max(self.minimumBreakMinutes, maximumBreakMinutes)
+    }
+
+    public static let standard = FlowmodoroSettings()
+
+    /// Durée de pause gagnée pour un temps de focus donné, bornée entre le minimum et le maximum.
+    public func breakDuration(forFocus focusElapsed: TimeInterval) -> TimeInterval {
+        let raw = (max(0, focusElapsed) / breakRatio).rounded()
+        return min(max(raw, minimumBreakMinutes * 60), maximumBreakMinutes * 60)
+    }
+
+    private enum CodingKeys: String, CodingKey { case breakRatio, minimumBreakMinutes, maximumBreakMinutes }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = Self.standard
+        self.init(
+            breakRatio: try c.decodeIfPresent(Double.self, forKey: .breakRatio) ?? d.breakRatio,
+            minimumBreakMinutes: try c.decodeIfPresent(Double.self, forKey: .minimumBreakMinutes) ?? d.minimumBreakMinutes,
+            maximumBreakMinutes: try c.decodeIfPresent(Double.self, forKey: .maximumBreakMinutes) ?? d.maximumBreakMinutes
+        )
+    }
+}
+
+/// Flowmodoro : le focus compte vers le haut, sans fin prévue. Quand l'utilisateur
+/// décroche, il prend une pause proportionnelle au temps de focus effectué.
+public struct FlowmodoroStrategy: SessionStrategy {
+    public let settings: FlowmodoroSettings
+    public var mode: TimerMode { .flowmodoro }
+
+    public init(settings: FlowmodoroSettings = .standard) {
+        self.settings = settings
+    }
+
+    public func initialFocusDuration() -> TimeInterval? { nil }
+
+    public func next(after snapshot: TimerSnapshot, focusElapsed: TimeInterval) -> (phase: Phase, duration: TimeInterval?, completedFocusCount: Int) {
+        switch snapshot.phase {
+        case .focus:
+            return (.shortBreak, settings.breakDuration(forFocus: focusElapsed), snapshot.completedFocusCount + 1)
+        case .shortBreak, .longBreak:
+            return (.focus, nil, snapshot.completedFocusCount)
+        }
+    }
+}

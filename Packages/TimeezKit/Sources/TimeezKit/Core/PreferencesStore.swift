@@ -3,15 +3,49 @@ import Foundation
 /// Préférences de l'utilisateur, partagées entre ses appareils via
 /// `NSUbiquitousKeyValueStore` (iCloud clé-valeur), avec copie locale.
 public struct Preferences: Codable, Equatable, Sendable {
+    /// Méthode choisie (Pomodoro ou Flowmodoro).
+    public var mode: TimerMode
     public var pomodoro: PomodoroSettings
+    public var flowmodoro: FlowmodoroSettings
     /// Enchaîner automatiquement sur la phase suivante.
     public var autoStartNext: Bool
     public var updatedAt: Date
 
-    public init(pomodoro: PomodoroSettings = .standard, autoStartNext: Bool = false, updatedAt: Date = .distantPast) {
+    public init(
+        mode: TimerMode = .pomodoro,
+        pomodoro: PomodoroSettings = .standard,
+        flowmodoro: FlowmodoroSettings = .standard,
+        autoStartNext: Bool = false,
+        updatedAt: Date = .distantPast
+    ) {
+        self.mode = mode
         self.pomodoro = pomodoro
+        self.flowmodoro = flowmodoro
         self.autoStartNext = autoStartNext
         self.updatedAt = updatedAt
+    }
+
+    /// Stratégie correspondant à un mode, avec les réglages de l'utilisateur.
+    public func strategy(for mode: TimerMode) -> SessionStrategy {
+        switch mode {
+        case .pomodoro: PomodoroStrategy(settings: pomodoro)
+        case .flowmodoro: FlowmodoroStrategy(settings: flowmodoro)
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey { case mode, pomodoro, flowmodoro, autoStartNext, updatedAt }
+
+    /// Décodage tolérant : les préférences enregistrées avant l'arrivée du Flowmodoro
+    /// (sans `mode` ni `flowmodoro`) restent lisibles.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            mode: try c.decodeIfPresent(TimerMode.self, forKey: .mode) ?? .pomodoro,
+            pomodoro: try c.decodeIfPresent(PomodoroSettings.self, forKey: .pomodoro) ?? .standard,
+            flowmodoro: try c.decodeIfPresent(FlowmodoroSettings.self, forKey: .flowmodoro) ?? .standard,
+            autoStartNext: try c.decodeIfPresent(Bool.self, forKey: .autoStartNext) ?? false,
+            updatedAt: try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .distantPast
+        )
     }
 }
 

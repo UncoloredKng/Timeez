@@ -39,6 +39,11 @@ public struct TimerScreen: View {
                     Text(snapshot.phase.title)
                         .font(.caption2)
                         .foregroundStyle(accent)
+                    if let earned = store.earnedBreak(at: now) {
+                        Text("Pause \(formatDuration(earned))")
+                            .font(.system(size: 11, design: .rounded))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                 }
             }
             HStack(spacing: 8) {
@@ -51,6 +56,19 @@ public struct TimerScreen: View {
         }
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topLeading) {
+            Button {
+                showingSettings = true
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Réglages")
+            .ignoresSafeArea()
+        }
         #else
         VStack(spacing: 32) {
             header
@@ -64,8 +82,14 @@ public struct TimerScreen: View {
                     Text(timeText(snapshot, now: now))
                         .font(Theme.timeFont(size: 72))
                         .foregroundStyle(Theme.textPrimary)
-                        .contentTransition(.numericText(countsDown: true))
-                    CycleDots(completed: cycleProgress(snapshot), total: store.preferences.pomodoro.focusesBeforeLongBreak, color: accent)
+                        .contentTransition(.numericText(countsDown: snapshot.plannedDuration != nil))
+                    if let earned = store.earnedBreak(at: now) {
+                        Text("Pause gagnée : \(formatDuration(earned))")
+                            .font(.system(.subheadline, design: .rounded))
+                            .foregroundStyle(Theme.textSecondary)
+                    } else if snapshot.mode == .pomodoro {
+                        CycleDots(completed: cycleProgress(snapshot), total: store.preferences.pomodoro.focusesBeforeLongBreak, color: accent)
+                    }
                 }
             }
             .frame(maxWidth: 340, maxHeight: 340)
@@ -91,9 +115,14 @@ public struct TimerScreen: View {
     #if !os(watchOS)
     private var header: some View {
         HStack {
-            Text("Timeez")
-                .font(.system(.title3, design: .rounded).weight(.semibold))
-                .foregroundStyle(Theme.textPrimary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Timeez")
+                    .font(.system(.title3, design: .rounded).weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                Text(store.snapshot.mode.title)
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundStyle(Theme.textSecondary)
+            }
             Spacer()
             SyncBadge(status: store.syncStatus)
             Button {
@@ -118,17 +147,24 @@ public struct TimerScreen: View {
         if let remaining = snapshot.remaining(at: now) {
             return formatDuration(remaining)
         }
-        return formatDuration(snapshot.elapsed(at: now))
+        return formatDuration(snapshot.elapsed(at: now), countingUp: true)
     }
 
     private func primaryLabel(_ snapshot: TimerSnapshot, finished: Bool) -> LocalizedStringKey {
         if finished { return snapshot.phase == .focus ? "Pause" : "Focus" }
+        if isFlowFocus(snapshot), snapshot.isRunning { return "Pause" }
         if snapshot.isRunning { return "Pause" }
         return snapshot.isPaused ? "Reprendre" : "Démarrer"
     }
 
+    /// Focus Flowmodoro : « Pause » lance la pause calculée au lieu de figer le timer.
+    private func isFlowFocus(_ snapshot: TimerSnapshot) -> Bool {
+        snapshot.mode == .flowmodoro && snapshot.phase == .focus
+    }
+
     private func primarySymbol(_ snapshot: TimerSnapshot, finished: Bool) -> String {
         if finished { return "arrow.right" }
+        if isFlowFocus(snapshot), snapshot.isRunning { return "cup.and.saucer.fill" }
         return snapshot.isRunning ? "pause.fill" : "play.fill"
     }
 }

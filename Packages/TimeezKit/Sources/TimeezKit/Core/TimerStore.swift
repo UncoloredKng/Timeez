@@ -25,8 +25,17 @@ public final class TimerStore {
     private static let snapshotKey = "timeez.snapshot"
     private static let deviceIDKey = "timeez.deviceID"
 
+    /// Stratégie de la session en cours (celle du mode du snapshot).
+    /// Un changement de mode dans les réglages s'applique quand la phase est inactive,
+    /// sinon au début du prochain focus.
     public var strategy: SessionStrategy {
-        PomodoroStrategy(settings: preferences.pomodoro)
+        preferences.strategy(for: snapshot.mode)
+    }
+
+    /// Pause gagnée jusqu'ici pendant un focus Flowmodoro (`nil` dans les autres cas).
+    public func earnedBreak(at now: Date = .now) -> TimeInterval? {
+        guard snapshot.mode == .flowmodoro, snapshot.phase == .focus else { return nil }
+        return preferences.flowmodoro.breakDuration(forFocus: snapshot.elapsed(at: now))
     }
 
     public init(
@@ -53,7 +62,10 @@ public final class TimerStore {
            let saved = try? JSONDecoder().decode(TimerSnapshot.self, from: data) {
             snapshot = saved
         } else {
-            snapshot = TimerEngine.initialSnapshot(strategy: PomodoroStrategy(settings: preferences.pomodoro))
+            snapshot = TimerEngine.initialSnapshot(strategy: preferences.strategy(for: preferences.mode))
+        }
+        if snapshot.isIdle, snapshot.phase == .focus, snapshot.mode != preferences.mode {
+            snapshot = TimerEngine.initialSnapshot(strategy: preferences.strategy(for: preferences.mode))
         }
 
         sync.onRemoteSnapshot = { [weak self] remote in self?.receiveRemote(remote) }
@@ -61,6 +73,7 @@ public final class TimerStore {
         preferencesStore.onRemoteChange = { [weak self] remote in
             guard let self, remote.updatedAt > self.preferences.updatedAt else { return }
             self.preferences = remote
+            self.applyPreferencesToIdlePhase()
         }
         scheduleFinishWatcher()
     }
@@ -92,14 +105,24 @@ public final class TimerStore {
     // MARK: - Actions
 
     public func send(_ action: TimerAction, now: Date = .now) {
-        let next = TimerEngine.reduce(snapshot, action: action, strategy: strategy, now: now, deviceID: deviceID)
+        let preferred = preferences.strategy(for: preferences.mode)
+        let active = action == .restartCycle ? preferred : strategy
+        var next = TimerEngine.reduce(snapshot, action: action, strategy: active, now: now, deviceID: deviceID)
+        // Changement de mode en attente : appliqué dès qu'un nouveau focus commence.
+        let isAdvance = if case .advance = action { true } else { false }
+        if next.mode != preferences.mode, next.phase == .focus, isAdvance || next.isIdle {
+            next = switchedMode(next, to: preferred, now: now)
+        }
         guard next != snapshot else { return }
         commit(next, push: true)
     }
 
     /// Bouton principal : démarre, met en pause, ou passe à la phase suivante si terminée.
+    /// En Flowmodoro, « Pause » pendant le focus lance directement la pause calculée.
     public func primaryAction(now: Date = .now) {
-        if snapshot.isFinished(at: now) {
+        if snapshot.mode == .flowmodoro, snapshot.phase == .focus, snapshot.isRunning {
+            send(.advance(autoStart: true), now: now)
+        } else if snapshot.isFinished(at: now) {
             send(.advance(autoStart: true), now: now)
         } else if snapshot.isRunning {
             send(.pause, now: now)
@@ -130,6 +153,12 @@ public final class TimerStore {
     /// on l'applique tout de suite.
     private func applyPreferencesToIdlePhase() {
         guard snapshot.isIdle else { return }
+        if snapshot.mode != preferences.mode {
+            guard snapshot.phase == .focus else { return }
+            commit(switchedMode(snapshot, to: preferences.strategy(for: preferences.mode), now: .now), push: true)
+            return
+        }
+        guard snapshot.mode == .pomodoro else { return }
         let duration = preferences.pomodoro.duration(for: snapshot.phase)
         guard snapshot.plannedDuration != duration else { return }
         var updated = snapshot
@@ -137,6 +166,15 @@ public final class TimerStore {
         updated.updatedAt = .now
         updated.updatedBy = deviceID
         commit(updated, push: true)
+    }
+
+    /// Recommence un cycle dans le mode demandé, en gardant l'état démarré / arrêté.
+    private func switchedMode(_ current: TimerSnapshot, to strategy: SessionStrategy, now: Date) -> TimerSnapshot {
+        var s = TimerEngine.initialSnapshot(strategy: strategy)
+        s.startedAt = current.startedAt
+        s.updatedAt = now
+        s.updatedBy = deviceID
+        return s
     }
 
     /// Réveille le store pile à la fin de la phase (sans tic chaque seconde).

@@ -9,8 +9,7 @@ public enum Phase: String, Codable, Sendable, CaseIterable {
     public var isBreak: Bool { self != .focus }
 }
 
-/// Méthode de travail. Seul `.pomodoro` est implémenté pour l'instant ;
-/// `.flowmodoro` est réservé (voir docs/architecture.md).
+/// Méthode de travail.
 public enum TimerMode: String, Codable, Sendable, CaseIterable {
     case pomodoro
     case flowmodoro
