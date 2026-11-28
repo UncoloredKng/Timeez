@@ -39,8 +39,9 @@ public final class HistoryStore: HistoryRecorder {
             let record = SegmentRecord(segment)
             context.insert(record)
             record.session = session
-        case let .sessionEnded(id, at):
+        case let .sessionEnded(id, at, completed):
             session(id)?.endedAt = at
+            session(id)?.completed = completed
         }
         try? context.save()
     }

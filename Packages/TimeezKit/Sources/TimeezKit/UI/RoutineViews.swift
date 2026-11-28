@@ -18,10 +18,62 @@ struct RoutineRunView: View {
     var now: Date
 
     var body: some View {
+        #if os(watchOS)
+        watchBody
+        #else
+        phoneBody
+        #endif
+    }
+
+    #if os(watchOS)
+    private var watchBody: some View {
         let s = store.snapshot
         let item = s.currentItem
         let accent = Theme.accent(for: s.phase)
-        VStack(spacing: 18) {
+        let finished = s.isFinished(at: now)
+        return VStack(spacing: 4) {
+            Text(item?.title ?? "")
+                .font(.system(.footnote, design: .rounded).weight(.semibold))
+                .foregroundStyle(accent)
+                .lineLimit(1)
+            Text(timeText(s))
+                .font(Theme.timeFont(size: 34))
+                .foregroundStyle(Theme.textPrimary)
+            if let next = s.nextItem {
+                Text("Ensuite : \(next.title)")
+                    .font(.system(size: 11, design: .rounded))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+            }
+            HStack(spacing: 8) {
+                SecondaryButton(symbol: "forward.end.fill") { store.send(.skip(autoStart: s.isRunning)) }
+                PrimaryButton(label: primaryLabel(s, finished: finished), symbol: primarySymbol(s, finished: finished), color: accent, compact: true) {
+                    primary(s, finished: finished)
+                }
+                SecondaryButton(symbol: "arrow.uturn.down") { store.send(.postpone) }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    #endif
+
+    private func primary(_ s: TimerSnapshot, finished: Bool) {
+        if s.isRunning || finished {
+            if s.plannedDuration == nil || finished || s.currentItem?.endsAutomatically == false {
+                store.send(.advance(autoStart: true))
+            } else {
+                store.send(.pause)
+            }
+        } else {
+            store.send(.start)
+        }
+    }
+
+    private var phoneBody: some View {
+        let s = store.snapshot
+        let item = s.currentItem
+        let accent = Theme.accent(for: s.phase)
+        return VStack(spacing: 18) {
             HStack {
                 Text(s.config.title)
                     .font(.system(.title3, design: .rounded).weight(.semibold))
@@ -93,15 +145,7 @@ struct RoutineRunView: View {
                 SecondaryButton(symbol: "forward.end.fill") { store.send(.skip(autoStart: s.isRunning)) }
                     .accessibilityLabel("Passer")
                 PrimaryButton(label: primaryLabel(s, finished: finished), symbol: primarySymbol(s, finished: finished), color: accent) {
-                    if s.isRunning || finished {
-                        if s.plannedDuration == nil || finished || s.currentItem?.endsAutomatically == false {
-                            store.send(.advance(autoStart: true))
-                        } else {
-                            store.send(.pause)
-                        }
-                    } else {
-                        store.send(.start)
-                    }
+                    primary(s, finished: finished)
                 }
                 SecondaryButton(symbol: "arrow.uturn.down") { store.send(.postpone) }
                     .accessibilityLabel("Reporter en fin de routine")
@@ -157,17 +201,3 @@ func deltaText(_ delta: TimeInterval) -> String {
     return delta > 0 ? String(localized: "\(minutes) min d'avance") : String(localized: "\(minutes) min de retard")
 }
 
-/// Résumé de fin de routine : durée réelle vs prévue, étapes faites / passées.
-struct RoutineSummaryView: View {
-    var snapshot: TimerSnapshot
-
-    var body: some View {
-        let planned = snapshot.routineItems.reduce(0) { $0 + $1.estimate }
-        let real = snapshot.sessionStartedAt.map { snapshot.updatedAt.timeIntervalSince($0) } ?? 0
-        HStack(spacing: 12) {
-            StatTile(value: formatMinutes(real), label: "réel")
-            StatTile(value: formatMinutes(planned), label: "prévu")
-            StatTile(value: deltaText(planned - real), label: "écart")
-        }
-    }
-}

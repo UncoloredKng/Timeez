@@ -13,6 +13,9 @@ public final class AppModel {
         self.container = container
         self.history = HistoryStore(context: container.mainContext)
         store.recorder = history
+        #if canImport(UserNotifications)
+        NotificationRouter.shared.install()
+        #endif
         LibrarySeeder.seedIfNeeded(container.mainContext)
         RoutineReminders.reschedule(container.mainContext)
     }
@@ -56,10 +59,14 @@ public struct RootView: View {
             guard let id = note.object as? UUID else { return }
             startRoutine(id)
         }
+        .onAppear {
+            if let id = NotificationRouter.shared.pendingRoutineID { startRoutine(id) }
+        }
     }
 
     /// Lancement depuis l'action « Démarrer » d'un rappel de routine.
     private func startRoutine(_ id: UUID) {
+        NotificationRouter.shared.pendingRoutineID = nil
         let context = model.container.mainContext
         let descriptor = FetchDescriptor<RoutineRecord>(predicate: #Predicate { $0.id == id })
         guard let routine = try? context.fetch(descriptor).first else { return }

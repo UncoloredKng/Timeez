@@ -30,7 +30,8 @@ public struct SegmentEvent: Equatable, Sendable {
 public enum HistoryEvent: Equatable, Sendable {
     case sessionStarted(id: UUID, config: SessionConfig, at: Date)
     case segment(SegmentEvent)
-    case sessionEnded(id: UUID, at: Date)
+    /// `completed` : allée jusqu'au bout (et non arrêtée en route).
+    case sessionEnded(id: UUID, at: Date, completed: Bool = false)
 }
 
 /// Reçoit les événements d'historique (implémenté par la persistance SwiftData).
@@ -65,7 +66,11 @@ public enum HistoryLog {
         let ended = (new.isOver && !old.isOver && old.sessionStartedAt != nil)
             || (action == .restartCycle && !old.isOver && old.sessionStartedAt != nil)
         if ended {
-            events.append(.sessionEnded(id: old.sessionID, at: now))
+            let natural: Bool = switch action {
+            case .advance, .skip: true
+            default: false
+            }
+            events.append(.sessionEnded(id: old.sessionID, at: now, completed: natural))
         }
         return events
     }
@@ -81,7 +86,7 @@ public enum HistoryLog {
             guard s.phase.isBreak || s.mode == .routine, isSkip || s.phase.isBreak else { return nil }
             if case .stop = action { return nil }
             if case .restartCycle = action { return nil }
-            return SegmentEvent(sessionID: s.sessionID, phase: s.phase, title: title, stepID: item?.stepID, startedAt: now, endedAt: now, duration: 0, planned: s.plannedDuration, skipped: true)
+            return SegmentEvent(sessionID: s.sessionID, phase: s.phase, title: title, stepID: item?.stepID, startedAt: now, endedAt: now, duration: 0, planned: s.plannedDuration ?? item?.estimate, skipped: true)
         }
 
         let elapsed = s.elapsed(at: now)
@@ -103,6 +108,6 @@ public enum HistoryLog {
             skipped = false
         }
 
-        return SegmentEvent(sessionID: s.sessionID, phase: s.phase, title: title, stepID: item?.stepID, startedAt: start, endedAt: end, duration: duration, planned: s.plannedDuration, skipped: skipped)
+        return SegmentEvent(sessionID: s.sessionID, phase: s.phase, title: title, stepID: item?.stepID, startedAt: start, endedAt: end, duration: duration, planned: s.plannedDuration ?? item?.estimate, skipped: skipped)
     }
 }

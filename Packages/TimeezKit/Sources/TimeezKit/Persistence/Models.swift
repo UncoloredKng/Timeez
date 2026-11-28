@@ -75,7 +75,7 @@ public final class TemplateRecord {
         switch mode {
         case .pomodoro:
             var text = "\(Int(pomodoro.focusMinutes))/\(Int(pomodoro.shortBreakMinutes)) min"
-            if let total = pomodoro.totalSessions { text += " · " + String(localized: "\(total) sessions") }
+            if let total = pomodoro.totalSessions { text += " · " + (total > 1 ? String(localized: "\(total) sessions") : String(localized: "1 session")) }
             return text
         case .flowmodoro:
             return String(localized: "Flowmodoro · pause ÷\(Int(flowmodoro.breakRatio))")
@@ -151,6 +151,8 @@ public final class SessionRecord {
     public var configData: Data?
     public var templateID: UUID?
     public var routineID: UUID?
+    /// Allée jusqu'au bout (et non arrêtée en route).
+    public var completed: Bool = false
     @Relationship(deleteRule: .cascade, inverse: \SegmentRecord.session)
     public var segments: [SegmentRecord]? = []
 
@@ -185,6 +187,13 @@ public final class SessionRecord {
 
     public var focusDuration: TimeInterval { (segments ?? []).filter { $0.phase == .focus }.reduce(0) { $0 + $1.duration } }
     public var breakDuration: TimeInterval { (segments ?? []).filter { $0.phase.isBreak }.reduce(0) { $0 + $1.duration } }
+
+    /// Exécution de routine correspondante (pour le suivi).
+    public var routineRun: RoutineRun {
+        RoutineRun(startedAt: startedAt, endedAt: endedAt, completed: completed, steps: sortedSegments.compactMap { segment in
+            segment.stepID.map { RoutineStepResult(stepID: $0, duration: segment.duration, planned: segment.planned, skipped: segment.skipped) }
+        })
+    }
 }
 
 /// Segment d'une session : focus, pause ou étape.

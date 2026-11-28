@@ -132,7 +132,7 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(segment.startedAt, at(0))
         XCTAssertEqual(segment.duration, 1500, "Le temps figé ne compte pas")
         XCTAssertFalse(segment.skipped)
-        XCTAssertEqual(events[1], .sessionEnded(id: s.sessionID, at: at(1600)))
+        XCTAssertEqual(events[1], .sessionEnded(id: s.sessionID, at: at(1600), completed: true))
     }
 
     func testSkippedBreakIsRecordedAsSkipped() {
