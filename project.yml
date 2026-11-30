@@ -35,6 +35,8 @@ targets:
       - App/Shared
     dependencies:
       - package: TimeezKit
+      # L'app Apple Watch est embarquée : elle s'installe avec l'app iPhone.
+      - target: TimeezWatch
     info:
       path: App/Config/Info-iOS.plist
       properties:
@@ -75,7 +77,7 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: App/Config/Timeez-macOS-$(TIMEEZ_ENTITLEMENTS_VARIANT).entitlements
 
-  # Apple Watch (app indépendante, sans extension)
+  # Apple Watch (app compagnon embarquée dans l'app iPhone, synchro par WatchConnectivity)
   TimeezWatch:
     type: application
     platform: watchOS

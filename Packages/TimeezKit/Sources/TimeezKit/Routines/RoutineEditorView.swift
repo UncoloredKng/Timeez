@@ -145,7 +145,7 @@ struct RoutineEditorView: View {
             return new
         }()
         draft.apply(to: target)
-        try? context.save()
+        context.saveLibrary()
         if draft.schedule?.reminderEnabled == true {
             PhaseNotifier().requestAuthorization()
         }

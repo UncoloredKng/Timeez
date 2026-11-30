@@ -72,7 +72,7 @@ public struct HomeView: View {
                             Button { duplicate(template) } label: { Label("Dupliquer", systemImage: "plus.square.on.square") }.tint(Theme.longBreak)
                         }
                         .swipeActions(edge: .leading) {
-                            Button { template.isFavorite.toggle(); try? context.save() } label: {
+                            Button { template.isFavorite.toggle(); context.saveLibrary() } label: {
                                 Label(template.isFavorite ? "Retirer des favoris" : "Favori", systemImage: template.isFavorite ? "star.slash" : "star")
                             }
                             .tint(Theme.step)
@@ -80,7 +80,7 @@ public struct HomeView: View {
                         .contextMenu {
                             Button { editingTemplate = template } label: { Label("Modifier", systemImage: "pencil") }
                             Button { duplicate(template) } label: { Label("Dupliquer", systemImage: "plus.square.on.square") }
-                            Button { template.isFavorite.toggle(); try? context.save() } label: {
+                            Button { template.isFavorite.toggle(); context.saveLibrary() } label: {
                                 Label(template.isFavorite ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: "star")
                             }
                             Button(role: .destructive) { delete(template) } label: { Label("Supprimer", systemImage: "trash") }
@@ -102,12 +102,12 @@ public struct HomeView: View {
                         }
                         .buttonStyle(.plain)
                         .swipeActions(edge: .trailing) {
-                            Button(role: .destructive) { context.delete(routine); try? context.save(); RoutineReminders.reschedule(context) } label: { Label("Supprimer", systemImage: "trash") }
+                            Button(role: .destructive) { context.delete(routine); context.saveLibrary(); RoutineReminders.reschedule(context) } label: { Label("Supprimer", systemImage: "trash") }
                         }
                         .contextMenu {
                             Button { editingRoutine = routine } label: { Label("Modifier", systemImage: "pencil") }
                             Button { duplicate(routine) } label: { Label("Dupliquer", systemImage: "plus.square.on.square") }
-                            Button(role: .destructive) { context.delete(routine); try? context.save(); RoutineReminders.reschedule(context) } label: { Label("Supprimer", systemImage: "trash") }
+                            Button(role: .destructive) { context.delete(routine); context.saveLibrary(); RoutineReminders.reschedule(context) } label: { Label("Supprimer", systemImage: "trash") }
                         }
                     }
                     .onMove(perform: moveRoutines)
@@ -146,7 +146,7 @@ public struct HomeView: View {
 
     private func delete(_ template: TemplateRecord) {
         context.delete(template)
-        try? context.save()
+        context.saveLibrary()
     }
 
     private func duplicate(_ template: TemplateRecord) {
@@ -158,28 +158,28 @@ public struct HomeView: View {
         for other in templates where other.sortIndex > template.sortIndex { other.sortIndex += 1 }
         copy.sortIndex = template.sortIndex + 1
         context.insert(copy)
-        try? context.save()
+        context.saveLibrary()
     }
 
     private func duplicate(_ routine: RoutineRecord) {
         let copy = RoutineRecord(name: String(localized: "\(routine.name) (copie)"), symbol: routine.symbol, colorHex: routine.colorHex, tag: routine.tag, steps: routine.steps.map { var s = $0; s.id = UUID(); return s }, schedule: nil, sortIndex: routine.sortIndex + 1)
         for other in routines where other.sortIndex > routine.sortIndex { other.sortIndex += 1 }
         context.insert(copy)
-        try? context.save()
+        context.saveLibrary()
     }
 
     private func moveTemplates(from source: IndexSet, to destination: Int) {
         var ordered = templates
         ordered.move(fromOffsets: source, toOffset: destination)
         for (index, template) in ordered.enumerated() { template.sortIndex = index }
-        try? context.save()
+        context.saveLibrary()
     }
 
     private func moveRoutines(from source: IndexSet, to destination: Int) {
         var ordered = routines
         ordered.move(fromOffsets: source, toOffset: destination)
         for (index, routine) in ordered.enumerated() { routine.sortIndex = index }
-        try? context.save()
+        context.saveLibrary()
     }
 }
 

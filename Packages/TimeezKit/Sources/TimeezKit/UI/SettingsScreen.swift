@@ -59,7 +59,7 @@ public struct SettingsScreen: View {
 
                 Section("À propos") {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
-                    LabeledContent("Synchro iCloud", value: syncLabel)
+                    LabeledContent("Synchro iPhone ↔ montre", value: syncLabel)
                 }
             }
             .navigationTitle("Réglages")
@@ -84,7 +84,8 @@ public struct SettingsScreen: View {
         case .accountUnavailable: String(localized: "Compte indisponible")
         case .error: String(localized: "Erreur")
         case .syncing: String(localized: "En cours…")
-        case .idle, .upToDate: String(localized: "Active")
+        case .idle: String(localized: "Montre hors de portée")
+        case .upToDate: String(localized: "Montre connectée")
         }
     }
 

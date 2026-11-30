@@ -207,6 +207,11 @@ public final class TimerStore {
     private func receiveRemote(_ remote: TimerSnapshot) {
         let merged = TimerEngine.merge(local: snapshot, remote: remote)
         guard merged != snapshot else { return }
+        // Session lancée sur l'autre appareil : on la crée aussi dans l'historique local,
+        // pour que les phases faites ici s'y rattachent.
+        if let start = merged.sessionStartedAt, merged.sessionID != snapshot.sessionID || snapshot.sessionStartedAt == nil {
+            recorder?.record(.sessionStarted(id: merged.sessionID, config: merged.config, at: start))
+        }
         commit(merged, push: false)
     }
 

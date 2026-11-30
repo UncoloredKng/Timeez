@@ -18,7 +18,43 @@ public final class AppModel {
         #endif
         LibrarySeeder.seedIfNeeded(container.mainContext)
         RoutineReminders.reschedule(container.mainContext)
+        #if canImport(WatchConnectivity)
+        connectCompanion()
+        #endif
     }
+
+    #if canImport(WatchConnectivity)
+    private var libraryObserver: NSObjectProtocol?
+
+    /// Relie la synchro iPhone ↔ montre à la base locale : bibliothèque et historique.
+    private func connectCompanion() {
+        let link = CompanionLink.shared
+        let context = container.mainContext
+        link.onLibrary = { library in
+            if library.applyIfNewer(to: context) {
+                RoutineReminders.reschedule(context)
+            }
+        }
+        #if os(iOS)
+        // L'iPhone fait référence : sa bibliothèque est envoyée à la montre.
+        link.libraryProvider = {
+            if LibrarySnapshot.localStamp == .distantPast { LibrarySnapshot.markChanged() }
+            return LibrarySnapshot.current(context)
+        }
+        link.onSession = { transfer in transfer.merge(into: context) }
+        #else
+        link.libraryProvider = { LibrarySnapshot.current(context) }
+        // La montre envoie son historique à l'iPhone (pour le Bilan).
+        history.onSessionChanged = { session in link.pushSession(SessionTransfer(session)) }
+        #endif
+        libraryObserver = NotificationCenter.default.addObserver(forName: .timeezLibraryChanged, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { link.pushLibrary(LibrarySnapshot.current(context)) }
+        }
+        #if os(iOS)
+        if let library = link.libraryProvider?() { link.pushLibrary(library) }
+        #endif
+    }
+    #endif
 }
 
 public enum RootTab: Hashable {

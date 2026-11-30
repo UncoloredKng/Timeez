@@ -34,6 +34,17 @@ public enum HistoryEvent: Equatable, Sendable {
     case sessionEnded(id: UUID, at: Date, completed: Bool = false)
 }
 
+extension HistoryEvent {
+    /// Session concernée.
+    public var sessionID: UUID {
+        switch self {
+        case let .sessionStarted(id, _, _): id
+        case let .segment(segment): segment.sessionID
+        case let .sessionEnded(id, _, _): id
+        }
+    }
+}
+
 /// Reçoit les événements d'historique (implémenté par la persistance SwiftData).
 @MainActor
 public protocol HistoryRecorder: AnyObject {

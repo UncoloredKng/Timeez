@@ -21,7 +21,17 @@ enum AppEnvironment {
     @MainActor
     static func makeStore() -> TimerStore {
         let cloud = isCloudSyncEnabled
-        let sync: TimerSync = cloud ? CloudKitTimerSync(containerIdentifier: cloudKitContainer) : LocalOnlySync()
+        let sync: TimerSync
+        if cloud {
+            sync = CloudKitTimerSync(containerIdentifier: cloudKitContainer)
+        } else {
+            #if canImport(WatchConnectivity)
+            // Sans iCloud : synchro directe iPhone ↔ Apple Watch.
+            sync = CompanionLink.shared
+            #else
+            sync = LocalOnlySync()
+            #endif
+        }
         return TimerStore(sync: sync, preferencesStore: PreferencesStore(useICloud: cloud))
     }
 }

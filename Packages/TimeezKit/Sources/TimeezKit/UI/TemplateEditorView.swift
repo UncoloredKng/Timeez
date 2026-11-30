@@ -112,7 +112,7 @@ struct TemplateEditorView: View {
             return new
         }()
         draft.apply(to: target)
-        try? context.save()
+        context.saveLibrary()
         dismiss()
     }
 }

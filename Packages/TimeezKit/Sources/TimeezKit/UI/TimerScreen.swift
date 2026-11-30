@@ -304,7 +304,8 @@ struct SyncBadge: View {
 
     private var symbol: String {
         switch status {
-        case .idle, .upToDate: "checkmark.icloud"
+        case .idle: "applewatch"
+        case .upToDate: "applewatch.radiowaves.left.and.right"
         case .syncing: "arrow.triangle.2.circlepath.icloud"
         case .accountUnavailable, .disabled: "icloud.slash"
         case .error: "exclamationmark.icloud"
@@ -313,7 +314,8 @@ struct SyncBadge: View {
 
     private var label: String {
         switch status {
-        case .idle, .upToDate: String(localized: "Synchronisé")
+        case .idle: String(localized: "Montre hors de portée")
+        case .upToDate: String(localized: "Synchronisé avec la montre")
         case .syncing: String(localized: "Synchronisation…")
         case .accountUnavailable: String(localized: "iCloud indisponible")
         case .disabled: String(localized: "Synchro iCloud désactivée")

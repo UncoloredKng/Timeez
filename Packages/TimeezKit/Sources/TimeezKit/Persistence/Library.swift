@@ -21,6 +21,8 @@ public enum TimeezDatabase {
 @MainActor
 public final class HistoryStore: HistoryRecorder {
     public let context: ModelContext
+    /// Appelé après chaque modification d'une session (la montre l'envoie à l'iPhone).
+    public var onSessionChanged: ((SessionRecord) -> Void)?
 
     public init(context: ModelContext) {
         self.context = context
@@ -36,6 +38,9 @@ public final class HistoryStore: HistoryRecorder {
             }
         case let .segment(segment):
             guard let session = session(segment.sessionID) else { return }
+            // Les deux appareils peuvent enregistrer la même fin de phase automatique.
+            let duplicate = (session.segments ?? []).contains { $0.phase == segment.phase && abs($0.startedAt.timeIntervalSince(segment.startedAt)) < 1 }
+            guard !duplicate else { return }
             let record = SegmentRecord(segment)
             context.insert(record)
             record.session = session
@@ -44,6 +49,7 @@ public final class HistoryStore: HistoryRecorder {
             session(id)?.completed = completed
         }
         try? context.save()
+        if let onSessionChanged, let changed = session(event.sessionID) { onSessionChanged(changed) }
     }
 
     public func session(_ id: UUID) -> SessionRecord? {
