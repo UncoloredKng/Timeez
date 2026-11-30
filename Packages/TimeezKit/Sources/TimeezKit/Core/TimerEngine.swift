@@ -20,6 +20,8 @@ public enum TimerAction: Equatable, Sendable {
     case postpone
     /// Recommence la session depuis le début (nouvelle session).
     case restartCycle
+    /// « Oui, je continue » : réponse au contrôle « Toujours concentré ? ».
+    case confirmFocus
 }
 
 /// Logique pure du timer : aucun état, aucune dépendance système.
@@ -118,6 +120,10 @@ public enum TimerEngine {
 
         case .restartCycle:
             s = initialSnapshot(config: s.config)
+
+        case .confirmFocus:
+            guard s.phase == .focus, s.isRunning else { return snapshot }
+            s.focusConfirmedAt = now
         }
 
         s.mode = strategy.mode

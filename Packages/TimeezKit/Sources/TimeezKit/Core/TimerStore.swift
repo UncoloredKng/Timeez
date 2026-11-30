@@ -195,6 +195,51 @@ public final class TimerStore {
         return snapshot.mode == .flowmodoro || snapshot.mode == .routine
     }
 
+    // MARK: - « Toujours concentré ? »
+
+    /// Une question « Toujours concentré ? » attend une réponse dans l'app.
+    public private(set) var asksFocusCheck = false
+
+    /// À appeler quand l'utilisateur revient sur l'app (premier plan, déverrouillage) et
+    /// régulièrement tant qu'elle est ouverte : pose la question, ou arrête une session oubliée.
+    public func evaluateFocusCheck(now: Date = .now) {
+        guard let check = preferences.focusCheck, let status = check.status(of: snapshot, now: now) else {
+            asksFocusCheck = false
+            return
+        }
+        switch status {
+        case .nextCheck:
+            asksFocusCheck = false
+        case .awaitingAnswer:
+            asksFocusCheck = true
+        case let .forgotten(since):
+            stopForgottenSession(since: since, now: now)
+        }
+    }
+
+    /// Réponse à la question : continuer, ou arrêter maintenant.
+    public func answerFocusCheck(keepGoing: Bool, now: Date = .now) {
+        asksFocusCheck = false
+        if keepGoing {
+            send(.confirmFocus, now: now)
+        } else {
+            send(.stop, now: now)
+        }
+    }
+
+    /// Session oubliée : arrêtée à l'heure de la question, le temps écoulé depuis est marqué non confirmé.
+    func stopForgottenSession(since: Date, now: Date) {
+        asksFocusCheck = false
+        let id = snapshot.sessionID
+        var next = TimerEngine.reduce(snapshot, action: .stop, strategy: strategy, now: since, deviceID: deviceID)
+        guard next != snapshot else { return }
+        // L'arrêt date de la question, mais la modification est d'aujourd'hui (pour la synchro).
+        next.updatedAt = max(now, snapshot.updatedAt)
+        record(HistoryLog.events(from: snapshot, to: next, action: .stop, now: since))
+        recorder?.record(.unconfirmedTime(id: id, seconds: max(0, now.timeIntervalSince(since))))
+        commit(next, push: true)
+    }
+
     // MARK: - Interne
 
     private func record(_ events: [HistoryEvent]) {
@@ -244,7 +289,8 @@ public final class TimerStore {
             noBreakAlert = breakTracker.nextAlert(focusStart: start, now: .now)
             saveBreakTracker()
         }
-        notifier?.schedule(for: newSnapshot, noBreakAlert: noBreakAlert)
+        let checks = preferences.focusCheck?.notificationTimes(for: newSnapshot) ?? []
+        notifier?.schedule(for: newSnapshot, noBreakAlert: noBreakAlert, focusChecks: checks)
         if push { sync.push(newSnapshot) }
         scheduleFinishWatcher()
         for observer in commitObservers { observer(newSnapshot) }

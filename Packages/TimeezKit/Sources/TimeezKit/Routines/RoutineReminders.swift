@@ -15,8 +15,11 @@ public enum RoutineReminders {
     public static func registerCategory() {
         #if canImport(UserNotifications)
         let start = UNNotificationAction(identifier: startAction, title: String(localized: "Démarrer"), options: [.foreground])
-        let category = UNNotificationCategory(identifier: category, actions: [start], intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([category])
+        let routine = UNNotificationCategory(identifier: category, actions: [start], intentIdentifiers: [])
+        let keepGoing = UNNotificationAction(identifier: PhaseNotifier.focusCheckContinue, title: String(localized: "Oui, je continue"), options: [.foreground])
+        let stop = UNNotificationAction(identifier: PhaseNotifier.focusCheckStop, title: String(localized: "Arrêter la session"), options: [.foreground, .destructive])
+        let check = UNNotificationCategory(identifier: PhaseNotifier.focusCheckCategory, actions: [keepGoing, stop], intentIdentifiers: [])
+        UNUserNotificationCenter.current().setNotificationCategories([routine, check])
         #endif
     }
 
@@ -70,6 +73,8 @@ public final class NotificationRouter: NSObject, UNUserNotificationCenterDelegat
 
     /// Routine demandée avant que l'interface soit prête (lancement à froid).
     @MainActor public var pendingRoutineID: UUID?
+    /// Réponse au contrôle « Toujours concentré ? » reçue avant que l'app soit prête.
+    @MainActor public var pendingFocusAnswer: Bool?
 
     public func install() {
         UNUserNotificationCenter.current().delegate = self
@@ -81,6 +86,16 @@ public final class NotificationRouter: NSObject, UNUserNotificationCenterDelegat
     }
 
     public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if response.notification.request.content.categoryIdentifier == PhaseNotifier.focusCheckCategory {
+            let action = response.actionIdentifier
+            guard action == PhaseNotifier.focusCheckContinue || action == PhaseNotifier.focusCheckStop else { return }
+            let keepGoing = action == PhaseNotifier.focusCheckContinue
+            await MainActor.run {
+                pendingFocusAnswer = keepGoing
+                NotificationCenter.default.post(name: .timeezFocusCheckAnswer, object: keepGoing)
+            }
+            return
+        }
         let info = response.notification.request.content.userInfo
         guard let raw = info["routineID"] as? String, let id = UUID(uuidString: raw) else { return }
         guard response.actionIdentifier == RoutineReminders.startAction || response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }

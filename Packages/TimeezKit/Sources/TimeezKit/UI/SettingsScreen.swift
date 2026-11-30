@@ -43,10 +43,14 @@ public struct SettingsScreen: View {
                         MinutesStepper(title: "Au-delà de", value: Binding(get: { cap }, set: { v in store.updatePreferences { $0.dailyCapMinutes = v } }), range: Preferences.goalRange, step: 30)
                     }
                     Toggle("Alerte après 2 h sans vraie pause", isOn: binding(\.breakReminderEnabled))
+                    Toggle("Demander « Toujours concentré ? »", isOn: binding(\.focusCheckEnabled))
+                    if store.preferences.focusCheckEnabled {
+                        MinutesStepper(title: "Toutes les", value: binding(\.focusCheckMinutes), range: FocusCheck.intervalRange, step: 5)
+                    }
                 } header: {
                     Text("Équilibre")
                 } footer: {
-                    Text("Timeez te félicite quand l'objectif est atteint et te suggère, en douceur, de t'arrêter au-delà du plafond.")
+                    Text("Timeez te félicite quand l'objectif est atteint et te suggère, en douceur, de t'arrêter au-delà du plafond. Pendant un focus, il te demande de temps en temps si tu es toujours là : sans réponse 10 min après, la session est arrêtée à l'heure de la question.")
                 }
 
                 if !store.snapshot.isOver, store.snapshot.sessionStartedAt != nil {

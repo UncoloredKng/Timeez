@@ -116,8 +116,10 @@ public struct SessionTransfer: Codable, Equatable, Sendable {
     public var intention: String
     public var tagRaw: String?
     public var segments: [Segment]
+    public var unconfirmedSeconds: Double?
 
     public init(_ session: SessionRecord) {
+        unconfirmedSeconds = session.unconfirmedSeconds
         id = session.id
         startedAt = session.startedAt
         endedAt = session.endedAt
@@ -149,6 +151,7 @@ public struct SessionTransfer: Codable, Equatable, Sendable {
         session.completed = session.completed || completed
         if session.intention.isEmpty { session.intention = intention }
         if session.tagRaw == nil { session.tagRaw = tagRaw }
+        session.unconfirmedSeconds = max(session.unconfirmedSeconds, unconfirmedSeconds ?? 0)
         let existing = session.segments ?? []
         for segment in segments {
             let duplicate = existing.contains { $0.phaseRaw == segment.phaseRaw && abs($0.startedAt.timeIntervalSince(segment.startedAt)) < 1 }

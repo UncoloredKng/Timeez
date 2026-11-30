@@ -153,6 +153,8 @@ public final class SessionRecord {
     public var routineID: UUID?
     /// Allée jusqu'au bout (et non arrêtée en route).
     public var completed: Bool = false
+    /// Temps non confirmé (session oubliée, arrêtée à l'heure de la question « Toujours concentré ? »).
+    public var unconfirmedSeconds: Double = 0
     @Relationship(deleteRule: .cascade, inverse: \SegmentRecord.session)
     public var segments: [SegmentRecord]? = []
 

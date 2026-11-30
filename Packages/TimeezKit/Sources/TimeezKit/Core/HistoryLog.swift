@@ -32,6 +32,8 @@ public enum HistoryEvent: Equatable, Sendable {
     case segment(SegmentEvent)
     /// `completed` : allée jusqu'au bout (et non arrêtée en route).
     case sessionEnded(id: UUID, at: Date, completed: Bool = false)
+    /// Session oubliée : temps écoulé sans confirmation après la question « Toujours concentré ? ».
+    case unconfirmedTime(id: UUID, seconds: TimeInterval)
 }
 
 extension HistoryEvent {
@@ -41,6 +43,7 @@ extension HistoryEvent {
         case let .sessionStarted(id, _, _): id
         case let .segment(segment): segment.sessionID
         case let .sessionEnded(id, _, _): id
+        case let .unconfirmedTime(id, _): id
         }
     }
 }

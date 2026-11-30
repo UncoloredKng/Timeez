@@ -47,6 +47,8 @@ public final class HistoryStore: HistoryRecorder {
         case let .sessionEnded(id, at, completed):
             session(id)?.endedAt = at
             session(id)?.completed = completed
+        case let .unconfirmedTime(id, seconds):
+            session(id)?.unconfirmedSeconds += seconds
         }
         try? context.save()
         if let onSessionChanged, let changed = session(event.sessionID) { onSessionChanged(changed) }

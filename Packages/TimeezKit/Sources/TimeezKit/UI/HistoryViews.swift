@@ -118,6 +118,9 @@ struct SessionDetailView: View {
                 }
                 LabeledContent("Focus", value: formatMinutes(session.focusDuration))
                 LabeledContent("Pauses", value: formatMinutes(session.breakDuration))
+                if session.unconfirmedSeconds > 0 {
+                    LabeledContent("Non confirmé", value: formatMinutes(session.unconfirmedSeconds))
+                }
                 if let config = session.config, config.mode != .routine {
                     LabeledContent("Réglages", value: TemplateRecord.summary(mode: config.mode, pomodoro: config.pomodoro, flowmodoro: config.flowmodoro))
                 }

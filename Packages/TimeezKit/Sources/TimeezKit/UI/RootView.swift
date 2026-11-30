@@ -111,6 +111,7 @@ public struct RootView: View {
         .onAppear {
             if let id = NotificationRouter.shared.pendingRoutineID { startRoutine(id) }
         }
+        .modifier(FocusCheckModifier(store: model.store) { tab = .timer })
     }
 
     /// Lancement depuis l'action « Démarrer » d'un rappel de routine.
@@ -146,6 +147,7 @@ public struct WatchRootView: View {
         }
         .tint(Theme.focus)
         .modelContainer(model.container)
+        .modifier(FocusCheckModifier(store: model.store) { showingTimer = true })
     }
 }
 
@@ -209,4 +211,52 @@ struct WatchHomeList: View {
 public extension Notification.Name {
     /// Demande de lancement d'une routine (action « Démarrer » d'un rappel). `object` : l'identifiant.
     static let timeezStartRoutine = Notification.Name("timeez.startRoutine")
+    /// Réponse au contrôle « Toujours concentré ? » depuis une notification. `object` : `true` = continuer.
+    static let timeezFocusCheckAnswer = Notification.Name("timeez.focusCheckAnswer")
+}
+
+/// Contrôle « Toujours concentré ? » : question dans l'app, réponses venues des notifications,
+/// vérification au retour sur l'app et au déverrouillage.
+struct FocusCheckModifier: ViewModifier {
+    @Bindable var store: TimerStore
+    var onAsk: () -> Void
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Toujours concentré ?", isPresented: Binding(
+                get: { store.asksFocusCheck },
+                set: { if !$0 && store.asksFocusCheck { store.answerFocusCheck(keepGoing: true) } }
+            )) {
+                Button("Oui, je continue") { store.answerFocusCheck(keepGoing: true) }
+                Button("Arrêter la session", role: .destructive) { store.answerFocusCheck(keepGoing: false) }
+            } message: {
+                Text("Ta session « \(store.snapshot.config.title) » tourne toujours.")
+            }
+            .onChange(of: store.asksFocusCheck) { _, asks in if asks { onAsk() } }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { store.evaluateFocusCheck() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .timeezFocusCheckAnswer)) { note in
+                guard let keepGoing = note.object as? Bool else { return }
+                NotificationRouter.shared.pendingFocusAnswer = nil
+                store.answerFocusCheck(keepGoing: keepGoing)
+            }
+            #if os(iOS)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+                store.evaluateFocusCheck()
+            }
+            #endif
+            .task {
+                if let answer = NotificationRouter.shared.pendingFocusAnswer {
+                    NotificationRouter.shared.pendingFocusAnswer = nil
+                    store.answerFocusCheck(keepGoing: answer)
+                }
+                // Tant que l'app est ouverte, on vérifie régulièrement.
+                while !Task.isCancelled {
+                    store.evaluateFocusCheck()
+                    try? await Task.sleep(for: .seconds(20))
+                }
+            }
+    }
 }

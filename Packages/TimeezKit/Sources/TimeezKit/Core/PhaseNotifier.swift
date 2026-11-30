@@ -11,6 +11,10 @@ public final class PhaseNotifier: @unchecked Sendable {
     static let phaseEndID = "timeez.phase-end"
     static let longFocusID = "timeez.long-focus"
     static let noBreakID = "timeez.no-break"
+    static let checkIDs = ["timeez.check.ask", "timeez.check.remind"]
+    public static let focusCheckCategory = "TIMEEZ_FOCUS_CHECK"
+    public static let focusCheckContinue = "TIMEEZ_FOCUS_CONTINUE"
+    public static let focusCheckStop = "TIMEEZ_FOCUS_STOP"
 
     public init() {}
 
@@ -21,10 +25,11 @@ public final class PhaseNotifier: @unchecked Sendable {
     }
 
     /// - Parameter noBreakAlert: heure de l'alerte « 2 h sans vraie pause », ou `nil`.
-    public func schedule(for snapshot: TimerSnapshot, noBreakAlert: Date? = nil, now: Date = .now) {
+    /// - Parameter focusChecks: heures des questions « Toujours concentré ? » (question puis relance).
+    public func schedule(for snapshot: TimerSnapshot, noBreakAlert: Date? = nil, focusChecks: [Date] = [], now: Date = .now) {
         #if canImport(UserNotifications)
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [Self.phaseEndID, Self.longFocusID, Self.noBreakID])
+        center.removePendingNotificationRequests(withIdentifiers: [Self.phaseEndID, Self.longFocusID, Self.noBreakID] + Self.checkIDs)
         guard !snapshot.isOver, let startedAt = snapshot.startedAt else { return }
 
         if let endDate = snapshot.endDate, endDate > now {
@@ -46,6 +51,17 @@ public final class PhaseNotifier: @unchecked Sendable {
             content.body = String(localized: "Ça fait \(Int(minutes)) min que tu es concentré. Une pause quand tu veux, rien ne presse.")
             content.sound = .default
             add(center, id: Self.longFocusID, content: content, at: fire, now: now)
+        }
+
+        for (index, date) in focusChecks.prefix(Self.checkIDs.count).enumerated() {
+            let content = UNMutableNotificationContent()
+            content.title = String(localized: "Toujours concentré ?")
+            content.body = index == 0
+                ? String(localized: "Ta session « \(snapshot.config.title) » tourne toujours. Tu continues ?")
+                : String(localized: "Sans réponse, la session sera arrêtée à l'heure de la première question.")
+            content.sound = .default
+            content.categoryIdentifier = Self.focusCheckCategory
+            add(center, id: Self.checkIDs[index], content: content, at: date, now: now)
         }
 
         if snapshot.phase == .focus, let noBreakAlert {
