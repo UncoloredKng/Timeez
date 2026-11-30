@@ -14,6 +14,8 @@ public final class TimerStore {
     /// Appelé quand la phase courante atteint sa fin pendant que l'app est ouverte
     /// (pour un retour haptique ou sonore côté interface).
     @ObservationIgnored public var onPhaseFinished: ((Phase) -> Void)?
+    /// Comme `onPhaseFinished`, avec la nature de la fin (vibration distincte sur la montre).
+    @ObservationIgnored public var onPhaseEnded: ((PhaseEndKind) -> Void)?
 
     /// Historique (SwiftData côté app). Optionnel : le moteur fonctionne sans.
     @ObservationIgnored public weak var recorder: HistoryRecorder?
@@ -196,12 +198,23 @@ public final class TimerStore {
         for event in events {
             if case let .segment(segment) = event {
                 breakTracker.observe(segment)
-                if let data = try? JSONEncoder().encode(breakTracker) {
-                    defaults.set(data, forKey: Self.breakTrackerKey)
-                }
+                saveBreakTracker()
             }
             recorder?.record(event)
         }
+    }
+
+    private func saveBreakTracker() {
+        if let data = try? JSONEncoder().encode(breakTracker) {
+            defaults.set(data, forKey: Self.breakTrackerKey)
+        }
+    }
+
+    /// Heure de l'alerte « session trop longue » qui serait programmée maintenant (pour les tests).
+    public var pendingNoBreakAlert: Date? {
+        guard preferences.breakReminderEnabled, snapshot.phase == .focus, snapshot.isRunning, let start = snapshot.phaseStartedAt else { return nil }
+        var copy = breakTracker
+        return copy.nextAlert(focusStart: start, now: .now)
     }
 
     private func receiveRemote(_ remote: TimerSnapshot) {
@@ -220,11 +233,15 @@ public final class TimerStore {
         if let data = try? JSONEncoder().encode(newSnapshot) {
             defaults.set(data, forKey: Self.snapshotKey)
         }
-        var noBreakSince: Date?
-        if preferences.breakReminderEnabled, newSnapshot.phase == .focus, let start = newSnapshot.phaseStartedAt {
-            noBreakSince = breakTracker.noBreakSince(focusStart: start)
+        // Alerte « session trop longue » : programmée dès le début du focus, pour arriver
+        // même app fermée ; replanifiée ou annulée à chaque changement d'état.
+        var noBreakAlert: Date?
+        if preferences.breakReminderEnabled, newSnapshot.phase == .focus, newSnapshot.isRunning, !newSnapshot.isOver,
+           let start = newSnapshot.phaseStartedAt {
+            noBreakAlert = breakTracker.nextAlert(focusStart: start, now: .now)
+            saveBreakTracker()
         }
-        notifier?.schedule(for: newSnapshot, noBreakSince: noBreakSince)
+        notifier?.schedule(for: newSnapshot, noBreakAlert: noBreakAlert)
         if push { sync.push(newSnapshot) }
         scheduleFinishWatcher()
     }
@@ -257,6 +274,7 @@ public final class TimerStore {
 
     private func phaseDidFinish(_ finished: TimerSnapshot, at endDate: Date) {
         onPhaseFinished?(finished.phase)
+        onPhaseEnded?(PhaseEndKind.of(finished))
         guard let auto = shouldAutoAdvance(finished) else { return }
         // On utilise l'heure de fin exacte (et non « maintenant ») : tous les appareils
         // calculent ainsi le même état suivant, sans dérive ni conflit.

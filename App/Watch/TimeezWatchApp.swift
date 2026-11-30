@@ -12,7 +12,17 @@ struct TimeezWatchApp: App {
         WindowGroup {
             WatchRootView(model: model)
                 .onAppear {
-                    model.store.onPhaseFinished = { _ in WKInterfaceDevice.current().play(.notification) }
+                    // Vibrations distinctes, app ouverte. Écran éteint, c'est la notification
+                    // locale programmée à l'heure de fin qui fait vibrer la montre.
+                    model.store.onPhaseEnded = { kind in
+                        let device = WKInterfaceDevice.current()
+                        switch kind {
+                        case .focusEnded: device.play(.stop)
+                        case .breakEnded: device.play(.start)
+                        case .stepEnded: device.play(.directionUp)
+                        case .routineEnded: device.play(.success)
+                        }
+                    }
                     model.store.start()
                 }
                 .onChange(of: scenePhase) { _, phase in

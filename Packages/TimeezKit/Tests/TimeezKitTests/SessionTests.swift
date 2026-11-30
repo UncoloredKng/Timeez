@@ -213,8 +213,11 @@ final class SessionTests: XCTestCase {
         // Pause sautée : la période continue.
         XCTAssertEqual(tracker.noBreakSince(focusStart: at(3100)), at(0))
         XCTAssertEqual(tracker.timeWithoutBreak(focusStart: at(3100), now: at(7200)), 7200)
-        // Vraie pause de 5 min : on repart de zéro.
+        // Une petite pause Pomodoro de 5 min ne suffit pas…
         tracker.observe(segment(.shortBreak, 3100, 300))
+        XCTAssertEqual(tracker.noBreakSince(focusStart: at(3500)), at(0))
+        // … une vraie pause de 10 min, si : on repart de zéro.
+        tracker.observe(segment(.shortBreak, 3100, 600))
         XCTAssertEqual(tracker.noBreakSince(focusStart: at(3500)), at(3500))
         // Une absence de 15 min compte comme une pause.
         tracker.observe(segment(.focus, 3500, 1000))

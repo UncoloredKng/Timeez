@@ -20,8 +20,8 @@ public final class PhaseNotifier: @unchecked Sendable {
         #endif
     }
 
-    /// - Parameter noBreakSince: début de la période sans vraie pause (pour l'alerte de 2 h), ou `nil`.
-    public func schedule(for snapshot: TimerSnapshot, noBreakSince: Date? = nil, now: Date = .now) {
+    /// - Parameter noBreakAlert: heure de l'alerte « 2 h sans vraie pause », ou `nil`.
+    public func schedule(for snapshot: TimerSnapshot, noBreakAlert: Date? = nil, now: Date = .now) {
         #if canImport(UserNotifications)
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.phaseEndID, Self.longFocusID, Self.noBreakID])
@@ -32,6 +32,9 @@ public final class PhaseNotifier: @unchecked Sendable {
             content.title = Self.endTitle(for: snapshot)
             content.body = Self.endBody(for: snapshot)
             content.sound = .default
+            content.categoryIdentifier = PhaseEndKind.of(snapshot).notificationCategory
+            content.threadIdentifier = "timeez.phase"
+            if #available(iOS 15.0, watchOS 8.0, macOS 12.0, *) { content.interruptionLevel = .active }
             add(center, id: Self.phaseEndID, content: content, at: endDate, now: now)
         }
 
@@ -41,14 +44,16 @@ public final class PhaseNotifier: @unchecked Sendable {
             let content = UNMutableNotificationContent()
             content.title = String(localized: "Beau focus !")
             content.body = String(localized: "Ça fait \(Int(minutes)) min que tu es concentré. Une pause quand tu veux, rien ne presse.")
+            content.sound = .default
             add(center, id: Self.longFocusID, content: content, at: fire, now: now)
         }
 
-        if snapshot.phase == .focus, let noBreakSince {
+        if snapshot.phase == .focus, let noBreakAlert {
             let content = UNMutableNotificationContent()
             content.title = String(localized: "Et si tu soufflais un peu ?")
             content.body = String(localized: "Deux heures sans vraie pause. Quelques minutes loin de l'écran font du bien.")
-            add(center, id: Self.noBreakID, content: content, at: noBreakSince.addingTimeInterval(2 * 3600), now: now)
+            content.sound = .default
+            add(center, id: Self.noBreakID, content: content, at: noBreakAlert, now: now)
         }
         #endif
     }
@@ -64,6 +69,7 @@ public final class PhaseNotifier: @unchecked Sendable {
 
     static func endTitle(for snapshot: TimerSnapshot) -> String {
         if snapshot.mode == .routine, let item = snapshot.currentItem {
+            if snapshot.nextItem == nil { return String(localized: "\(snapshot.config.title) terminée") }
             return String(localized: "\(item.title) : terminé")
         }
         return snapshot.phase == .focus ? String(localized: "Focus terminé") : String(localized: "Pause terminée")
