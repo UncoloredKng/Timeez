@@ -111,6 +111,8 @@ targets:
       - path: App/Shared/AppEnvironment.swift
     dependencies:
       - package: TimeezKit
+      # Widget Smart Stack / complications.
+      - target: TimeezWatchWidgets
     info:
       path: App/Config/Info-watchOS.plist
       properties:
@@ -124,6 +126,27 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.uncoloredkng.timeez.watchkitapp
         CODE_SIGN_ENTITLEMENTS: App/Config/Timeez-watchOS-$(TIMEEZ_ENTITLEMENTS_VARIANT).entitlements
+
+  # Widget Smart Stack et complications de la montre
+  TimeezWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - App/WatchWidgets
+    dependencies:
+      - package: TimeezKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: App/Config/Info-WatchWidgets.plist
+      properties:
+        CFBundleDisplayName: Timeez
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.uncoloredkng.timeez.watchkitapp.widgets
+        CODE_SIGN_ENTITLEMENTS: App/Config/TimeezWatchWidgets.entitlements
 
 schemes:
   Timeez:
