@@ -17,6 +17,9 @@ public final class TimerStore {
     /// Comme `onPhaseFinished`, avec la nature de la fin (vibration distincte sur la montre).
     @ObservationIgnored public var onPhaseEnded: ((PhaseEndKind) -> Void)?
 
+    /// Appelés après chaque changement d'état (widgets, Live Activity…).
+    @ObservationIgnored public var commitObservers: [(TimerSnapshot) -> Void] = []
+
     /// Historique (SwiftData côté app). Optionnel : le moteur fonctionne sans.
     @ObservationIgnored public weak var recorder: HistoryRecorder?
 
@@ -244,6 +247,7 @@ public final class TimerStore {
         notifier?.schedule(for: newSnapshot, noBreakAlert: noBreakAlert)
         if push { sync.push(newSnapshot) }
         scheduleFinishWatcher()
+        for observer in commitObservers { observer(newSnapshot) }
     }
 
     /// Une session rapide pas encore lancée suit les réglages du lancement rapide.

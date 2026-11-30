@@ -21,6 +21,19 @@ public final class AppModel {
         #if canImport(WatchConnectivity)
         connectCompanion()
         #endif
+        connectWidgets()
+    }
+
+    /// Widgets (App Group) et Live Activity suivent l'état du timer.
+    private func connectWidgets() {
+        let publish: (TimerSnapshot) -> Void = { snapshot in
+            WidgetBridge.save(WidgetTimerState(snapshot))
+            #if canImport(ActivityKit) && os(iOS)
+            LiveActivityController.shared.update(for: snapshot)
+            #endif
+        }
+        store.commitObservers.append(publish)
+        publish(store.snapshot)
     }
 
     #if canImport(WatchConnectivity)

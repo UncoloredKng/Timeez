@@ -37,11 +37,14 @@ targets:
       - package: TimeezKit
       # L'app Apple Watch est embarquée : elle s'installe avec l'app iPhone.
       - target: TimeezWatch
+      # Widgets et Live Activity.
+      - target: TimeezWidgets
     info:
       path: App/Config/Info-iOS.plist
       properties:
         TimeezCloudSync: $(TIMEEZ_CLOUD_SYNC)
         CFBundleDisplayName: Timeez
+        NSSupportsLiveActivities: true
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -55,6 +58,28 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.uncoloredkng.timeez
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_ENTITLEMENTS: App/Config/Timeez-iOS-$(TIMEEZ_ENTITLEMENTS_VARIANT).entitlements
+
+  # Widgets iPhone (écran d'accueil, écran verrouillé) et Live Activity / Dynamic Island
+  TimeezWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - App/Widgets
+    dependencies:
+      - package: TimeezKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+      - sdk: ActivityKit.framework
+    info:
+      path: App/Config/Info-Widgets.plist
+      properties:
+        CFBundleDisplayName: Timeez
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.uncoloredkng.timeez.widgets
+        CODE_SIGN_ENTITLEMENTS: App/Config/TimeezWidgets.entitlements
 
   # Mac
   TimeezMac:
