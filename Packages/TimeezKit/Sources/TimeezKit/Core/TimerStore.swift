@@ -131,6 +131,7 @@ public final class TimerStore {
             send(.stop, now: now)
         }
         var next = TimerEngine.initialSnapshot(config: config)
+        next.previousSessionID = snapshot.sessionID
         next.updatedAt = now
         next.updatedBy = deviceID
         if autoStart {
@@ -203,6 +204,11 @@ public final class TimerStore {
     /// À appeler quand l'utilisateur revient sur l'app (premier plan, déverrouillage) et
     /// régulièrement tant qu'elle est ouverte : pose la question, ou arrête une session oubliée.
     public func evaluateFocusCheck(now: Date = .now) {
+        // Une réponse donnée depuis une notification passe avant tout abandon automatique.
+        if pendingAnswer != nil {
+            applyPendingAnswer(now: now)
+            if pendingAnswer != nil { return }
+        }
         guard let check = preferences.focusCheck, let status = check.status(of: snapshot, now: now) else {
             asksFocusCheck = false
             return
@@ -217,14 +223,70 @@ public final class TimerStore {
         }
     }
 
+    /// Réponse venue d'une notification alors que l'état local n'est peut-être pas à jour
+    /// (montre réveillée par la notification envoyée par l'iPhone, par exemple).
+    @ObservationIgnored private var pendingAnswer: (keepGoing: Bool, at: Date)?
+    /// Durée pendant laquelle une réponse peut encore s'appliquer à l'état reçu de l'autre appareil.
+    static let pendingAnswerLifetime: TimeInterval = 2 * 60
+
     /// Réponse à la question : continuer, ou arrêter maintenant.
+    ///
+    /// Une réponse explicite l'emporte toujours, même arrivée après le délai d'abandon.
+    /// Si la session n'est pas (encore) connue ici, la réponse est gardée quelques minutes
+    /// et appliquée dès que l'état de l'autre appareil arrive.
     public func answerFocusCheck(keepGoing: Bool, now: Date = .now) {
         asksFocusCheck = false
+        guard Self.isRunningFocus(snapshot) else {
+            pendingAnswer = (keepGoing, now)
+            sync.refresh()
+            return
+        }
+        pendingAnswer = nil
         if keepGoing {
             send(.confirmFocus, now: now)
         } else {
             send(.stop, now: now)
         }
+    }
+
+    /// Réponse donnée depuis une notification : l'app vient peut-être d'être réveillée avec
+    /// un état en retard. On demande d'abord l'état de l'autre appareil, puis on applique
+    /// la réponse dès qu'il arrive (ou au bout de quelques secondes avec l'état local).
+    public func answerFocusCheckFromNotification(keepGoing: Bool, now: Date = .now) {
+        asksFocusCheck = false
+        pendingAnswer = (keepGoing, now)
+        sync.refresh()
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            self?.applyPendingAnswer(now: .now)
+        }
+    }
+
+    private static func isRunningFocus(_ s: TimerSnapshot) -> Bool {
+        s.phase == .focus && s.isRunning && !s.isOver
+    }
+
+    /// Une question « Toujours concentré ? » a été posée (ou la session est jugée oubliée).
+    private func isAwaitingFocusAnswer(_ s: TimerSnapshot, now: Date) -> Bool {
+        guard let check = preferences.focusCheck, let status = check.status(of: s, now: now) else { return false }
+        if case .nextCheck = status { return false }
+        return true
+    }
+
+    /// Applique une réponse gardée en attente si l'état reçu la concerne.
+    private func applyPendingAnswer(now: Date) {
+        guard let pending = pendingAnswer else { return }
+        guard now.timeIntervalSince(pending.at) < Self.pendingAnswerLifetime else {
+            pendingAnswer = nil
+            return
+        }
+        // « Continuer » vaut pour un focus en cours ; « Arrêter » seulement si la question
+        // concerne bien cette session (pour ne pas arrêter une session lancée entre-temps).
+        let applies = pending.keepGoing ? Self.isRunningFocus(snapshot) : isAwaitingFocusAnswer(snapshot, now: now)
+        guard applies else { return }
+        pendingAnswer = nil
+        asksFocusCheck = false
+        send(pending.keepGoing ? .confirmFocus : .stop, now: now)
     }
 
     /// Session oubliée : arrêtée à l'heure de la question, le temps écoulé depuis est marqué non confirmé.
@@ -265,15 +327,30 @@ public final class TimerStore {
         return copy.nextAlert(focusStart: start, now: .now)
     }
 
-    private func receiveRemote(_ remote: TimerSnapshot) {
+    func receiveRemote(_ remote: TimerSnapshot, now: Date = .now) {
         let merged = TimerEngine.merge(local: snapshot, remote: remote)
         guard merged != snapshot else { return }
+        closeReplacedSession(by: merged, now: now)
         // Session lancée sur l'autre appareil : on la crée aussi dans l'historique local,
         // pour que les phases faites ici s'y rattachent.
         if let start = merged.sessionStartedAt, merged.sessionID != snapshot.sessionID || snapshot.sessionStartedAt == nil {
             recorder?.record(.sessionStarted(id: merged.sessionID, config: merged.config, at: start))
         }
         commit(merged, push: false)
+        applyPendingAnswer(now: now)
+    }
+
+    /// Une session lancée sur l'autre appareil remplace celle qui tournait ici, alors que
+    /// cet appareil ne la connaissait pas (état pas à jour) : on clôture la session locale
+    /// dans l'historique, au moment où la nouvelle a commencé, pour ne pas la perdre du bilan.
+    private func closeReplacedSession(by merged: TimerSnapshot, now: Date) {
+        let local = snapshot
+        guard merged.sessionID != local.sessionID, !local.isOver, local.sessionStartedAt != nil,
+              merged.previousSessionID != local.sessionID else { return }
+        var end = merged.sessionStartedAt ?? merged.updatedAt
+        end = min(max(end, local.updatedAt), now)
+        let stopped = TimerEngine.reduce(local, action: .stop, strategy: strategy, now: end, deviceID: deviceID)
+        record(HistoryLog.events(from: local, to: stopped, action: .stop, now: end))
     }
 
     private func commit(_ newSnapshot: TimerSnapshot, push: Bool) {

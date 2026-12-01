@@ -29,6 +29,11 @@ struct TimeezWatchApp: App {
                     if phase == .active { model.store.refresh() }
                 }
         }
+        // Réveil en arrière-plan par l'iPhone (session arrêtée, pause prise…) : on applique
+        // le nouvel état, ce qui annule les notifications devenues fausses sur la montre.
+        .backgroundTask(.watchConnectivity) {
+            await CompanionLink.shared.waitForPendingContent()
+        }
     }
 }
 

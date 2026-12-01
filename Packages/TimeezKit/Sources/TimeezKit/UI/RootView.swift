@@ -43,6 +43,8 @@ public final class AppModel {
     private func connectCompanion() {
         let link = CompanionLink.shared
         let context = container.mainContext
+        let store = self.store
+        link.snapshotProvider = { store.snapshot }
         link.onLibrary = { library in
             if library.applyIfNewer(to: context) {
                 RoutineReminders.reschedule(context)
@@ -66,6 +68,9 @@ public final class AppModel {
         #if os(iOS)
         if let library = link.libraryProvider?() { link.pushLibrary(library) }
         #endif
+        // Activation dès le lancement, même en arrière-plan (sans interface) : l'app réveillée
+        // par l'autre appareil reçoit ainsi l'état et met à jour ses notifications programmées.
+        link.start()
     }
     #endif
 }
@@ -235,12 +240,23 @@ struct FocusCheckModifier: ViewModifier {
             }
             .onChange(of: store.asksFocusCheck) { _, asks in if asks { onAsk() } }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { store.evaluateFocusCheck() }
+                guard phase == .active else { return }
+                // Ouverture depuis la réponse à une notification : la réponse passe avant
+                // la vérification (sinon une réponse tardive arrêterait la session).
+                if let answer = NotificationRouter.shared.pendingFocusAnswer {
+                    NotificationRouter.shared.pendingFocusAnswer = nil
+                    store.answerFocusCheckFromNotification(keepGoing: answer)
+                }
+                // Petit délai : la réponse à la notification qui a ouvert l'app arrive juste après.
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    store.evaluateFocusCheck()
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .timeezFocusCheckAnswer)) { note in
                 guard let keepGoing = note.object as? Bool else { return }
                 NotificationRouter.shared.pendingFocusAnswer = nil
-                store.answerFocusCheck(keepGoing: keepGoing)
+                store.answerFocusCheckFromNotification(keepGoing: keepGoing)
             }
             #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
@@ -250,9 +266,11 @@ struct FocusCheckModifier: ViewModifier {
             .task {
                 if let answer = NotificationRouter.shared.pendingFocusAnswer {
                     NotificationRouter.shared.pendingFocusAnswer = nil
-                    store.answerFocusCheck(keepGoing: answer)
+                    store.answerFocusCheckFromNotification(keepGoing: answer)
                 }
-                // Tant que l'app est ouverte, on vérifie régulièrement.
+                // Tant que l'app est ouverte, on vérifie régulièrement (après un court délai,
+                // le temps de recevoir une réponse de notification et l'état de l'autre appareil).
+                try? await Task.sleep(for: .seconds(2))
                 while !Task.isCancelled {
                     store.evaluateFocusCheck()
                     try? await Task.sleep(for: .seconds(20))
