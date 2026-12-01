@@ -47,7 +47,11 @@ targets:
         NSSupportsLiveActivities: true
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # Paysage autorisé pour l'écran du timer seulement (voir OrientationPolicy).
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown
