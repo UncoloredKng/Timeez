@@ -6,6 +6,9 @@ public struct TimerScreen: View {
     @State private var showingSettings = false
     @State private var editingDetails = false
     @State private var savingTemplate: IdentifiedDraft?
+    #if os(iOS)
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    #endif
 
     public init(store: TimerStore) {
         self.store = store
@@ -34,10 +37,41 @@ public struct TimerScreen: View {
         .sheet(item: $savingTemplate) { item in
             TemplateEditorView(record: nil, draft: item.draft)
         }
+        #if os(iOS)
+        // Paysage autorisé seulement ici, pendant une session.
+        .onAppear { OrientationPolicy.allowsLandscape = sessionInProgress }
+        .onChange(of: sessionInProgress) { _, inProgress in OrientationPolicy.allowsLandscape = inProgress }
+        .onDisappear { OrientationPolicy.allowsLandscape = false }
+        #endif
     }
+
+    /// Une session a commencé et n'est pas terminée.
+    private var sessionInProgress: Bool {
+        !store.snapshot.isOver && store.snapshot.sessionStartedAt != nil
+    }
+
+    #if os(iOS)
+    /// iPhone tourné à l'horizontale (hauteur compacte).
+    private var isLandscapePhone: Bool {
+        verticalSizeClass == .compact
+    }
+    #endif
 
     @ViewBuilder
     private func content(now: Date) -> some View {
+        #if os(iOS)
+        if isLandscapePhone, !store.snapshot.isOver {
+            LandscapeTimerView(store: store, now: now)
+        } else {
+            portraitContent(now: now)
+        }
+        #else
+        portraitContent(now: now)
+        #endif
+    }
+
+    @ViewBuilder
+    private func portraitContent(now: Date) -> some View {
         let snapshot = store.snapshot
         if snapshot.isOver {
             SessionEndView(store: store) { savingTemplate = IdentifiedDraft(draft: TemplateDraft(config: snapshot.config)) }

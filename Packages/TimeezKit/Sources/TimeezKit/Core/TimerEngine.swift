@@ -119,7 +119,9 @@ public enum TimerEngine {
             apply(next, to: &s, autoStart: wasRunning, now: now)
 
         case .restartCycle:
+            let previous = s.sessionID
             s = initialSnapshot(config: s.config)
+            s.previousSessionID = previous
 
         case .confirmFocus:
             guard s.phase == .focus, s.isRunning else { return snapshot }

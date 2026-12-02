@@ -77,6 +77,11 @@ public struct TimerSnapshot: Codable, Equatable, Sendable {
     /// Dernière réponse « Oui, je continue » au contrôle « Toujours concentré ? ».
     public var focusConfirmedAt: Date?
 
+    /// Session affichée juste avant celle-ci sur l'appareil qui l'a lancée.
+    /// Un autre appareil qui reçoit cette session sait ainsi si sa propre session en cours
+    /// a bien été clôturée par l'appareil qui l'a remplacée (sinon il la clôture lui-même).
+    public var previousSessionID: UUID?
+
     public init(
         mode: TimerMode = .pomodoro,
         phase: Phase = .focus,
@@ -94,7 +99,8 @@ public struct TimerSnapshot: Codable, Equatable, Sendable {
         routineItems: [RoutineItem] = [],
         itemIndex: Int = 0,
         scheduleDelta: TimeInterval = 0,
-        focusConfirmedAt: Date? = nil
+        focusConfirmedAt: Date? = nil,
+        previousSessionID: UUID? = nil
     ) {
         self.mode = mode
         self.phase = phase
@@ -113,11 +119,12 @@ public struct TimerSnapshot: Codable, Equatable, Sendable {
         self.itemIndex = itemIndex
         self.scheduleDelta = scheduleDelta
         self.focusConfirmedAt = focusConfirmedAt
+        self.previousSessionID = previousSessionID
     }
 
     private enum CodingKeys: String, CodingKey {
         case mode, phase, plannedDuration, startedAt, accumulated, completedFocusCount, updatedAt, updatedBy
-        case config, sessionID, sessionStartedAt, phaseStartedAt, isOver, routineItems, itemIndex, scheduleDelta, focusConfirmedAt
+        case config, sessionID, sessionStartedAt, phaseStartedAt, isOver, routineItems, itemIndex, scheduleDelta, focusConfirmedAt, previousSessionID
     }
 
     /// Décodage tolérant : un état enregistré par une version précédente reste lisible.
@@ -141,7 +148,8 @@ public struct TimerSnapshot: Codable, Equatable, Sendable {
             routineItems: try c.decodeIfPresent([RoutineItem].self, forKey: .routineItems) ?? [],
             itemIndex: try c.decodeIfPresent(Int.self, forKey: .itemIndex) ?? 0,
             scheduleDelta: try c.decodeIfPresent(TimeInterval.self, forKey: .scheduleDelta) ?? 0,
-            focusConfirmedAt: try c.decodeIfPresent(Date.self, forKey: .focusConfirmedAt)
+            focusConfirmedAt: try c.decodeIfPresent(Date.self, forKey: .focusConfirmedAt),
+            previousSessionID: try c.decodeIfPresent(UUID.self, forKey: .previousSessionID)
         )
     }
 

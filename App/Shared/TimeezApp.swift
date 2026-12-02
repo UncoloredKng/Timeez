@@ -45,5 +45,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         if AppEnvironment.isCloudSyncEnabled { application.registerForRemoteNotifications() }
         return true
     }
+
+    /// iPhone : portrait partout, paysage seulement sur l'écran du timer pendant une session.
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        MainActor.assumeIsolated { OrientationPolicy.supportedOrientations }
+    }
 }
 #endif
