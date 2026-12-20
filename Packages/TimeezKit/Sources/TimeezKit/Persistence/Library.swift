@@ -131,6 +131,7 @@ public enum LibrarySeeder {
             tag: .personal,
             steps: [
                 RoutineStep(kind: .check, name: String(localized: "Couper l'ordi et noter ce qui reste pour demain"), symbol: "laptopcomputer", minutes: 5),
+                RoutineStep(kind: .check, name: String(localized: "Ranger le bureau"), symbol: "tray.full.fill", minutes: 5),
                 RoutineStep(kind: .timed, name: String(localized: "Flashcards de coréen"), symbol: "character.book.closed.fill", minutes: 5),
                 RoutineStep(kind: .check, name: String(localized: "Téléphone en charge hors de la chambre"), symbol: "iphone", minutes: 1, note: String(localized: "Le réveil passe par l'enceinte Google Home.")),
                 RoutineStep(kind: .check, name: String(localized: "Préparer le sac et l'outfit de demain"), symbol: "bag.fill", minutes: 10, note: String(localized: "Sac : ordi et souris. Lundi : rapporter les affaires propres au casier.")),

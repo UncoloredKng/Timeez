@@ -213,10 +213,10 @@ final class SessionTests: XCTestCase {
         let routines = try container.mainContext.fetch(FetchDescriptor<RoutineRecord>(sortBy: [SortDescriptor(\.sortIndex)]))
         XCTAssertEqual(routines.map(\.name), ["Ma routine", "Shutdown du soir"])
         let evening = routines[1]
-        XCTAssertEqual(evening.steps.count, 8)
+        XCTAssertEqual(evening.steps.count, 9)
         XCTAssertEqual(evening.schedule?.hour, 22)
         XCTAssertEqual(evening.schedule?.minute, 45)
-        XCTAssertEqual(evening.plan.plannedDuration, 60 * 60)
+        XCTAssertEqual(evening.plan.plannedDuration, 65 * 60)
     }
 
     // MARK: - Pauses
