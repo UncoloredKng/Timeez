@@ -65,16 +65,33 @@ public final class HistoryStore: HistoryRecorder {
 @MainActor
 public enum LibrarySeeder {
     private static let seededKey = "timeez.library.seeded.v1"
+    /// Ajout de la routine du soir pour les installations déjà initialisées.
+    private static let eveningSeededKey = "timeez.library.seeded.evening.v1"
 
     public static func seedIfNeeded(_ context: ModelContext, defaults: UserDefaults = .standard) {
-        guard !defaults.bool(forKey: seededKey) else { return }
-        let existing = (try? context.fetchCount(FetchDescriptor<TemplateRecord>())) ?? 0
-        if existing == 0 {
-            for template in defaultTemplates() { context.insert(template) }
-            for routine in defaultRoutines() { context.insert(routine) }
-            try? context.save()
+        if !defaults.bool(forKey: seededKey) {
+            let existing = (try? context.fetchCount(FetchDescriptor<TemplateRecord>())) ?? 0
+            if existing == 0 {
+                for template in defaultTemplates() { context.insert(template) }
+                for routine in defaultRoutines() { context.insert(routine) }
+                try? context.save()
+            }
+            defaults.set(true, forKey: seededKey)
+            defaults.set(true, forKey: eveningSeededKey)
         }
-        defaults.set(true, forKey: seededKey)
+        if !defaults.bool(forKey: eveningSeededKey) {
+            let name = eveningRoutine().name
+            let descriptor = FetchDescriptor<RoutineRecord>(predicate: #Predicate { $0.name == name })
+            let alreadyThere = ((try? context.fetchCount(descriptor)) ?? 0) > 0
+            if !alreadyThere {
+                let count = (try? context.fetchCount(FetchDescriptor<RoutineRecord>())) ?? 0
+                let routine = eveningRoutine()
+                routine.sortIndex = count
+                context.insert(routine)
+                try? context.save()
+            }
+            defaults.set(true, forKey: eveningSeededKey)
+        }
     }
 
     public static func defaultTemplates() -> [TemplateRecord] {
@@ -101,6 +118,30 @@ public enum LibrarySeeder {
                 ],
                 schedule: RoutineSchedule(weekdays: [2, 3, 4, 5, 6], anchor: .start, hour: 7, minute: 0, reminderEnabled: false)
             ),
+            eveningRoutine(sortIndex: 1),
         ]
+    }
+
+    /// Shutdown du soir : coupure à 22 h 45, lumière éteinte vers 23 h 45.
+    public static func eveningRoutine(sortIndex: Int = 1) -> RoutineRecord {
+        RoutineRecord(
+            name: String(localized: "Shutdown du soir"),
+            symbol: "moon.stars.fill",
+            colorHex: 0x6F7FA8,
+            tag: .personal,
+            steps: [
+                RoutineStep(kind: .check, name: String(localized: "Couper l'ordi et noter ce qui reste pour demain"), symbol: "laptopcomputer", minutes: 5),
+                RoutineStep(kind: .check, name: String(localized: "Ranger le bureau"), symbol: "tray.full.fill", minutes: 5),
+                RoutineStep(kind: .timed, name: String(localized: "Flashcards de coréen"), symbol: "character.book.closed.fill", minutes: 5),
+                RoutineStep(kind: .check, name: String(localized: "Téléphone en charge hors de la chambre"), symbol: "iphone", minutes: 1, note: String(localized: "Le réveil passe par l'enceinte Google Home.")),
+                RoutineStep(kind: .check, name: String(localized: "Préparer le sac et l'outfit de demain"), symbol: "bag.fill", minutes: 10, note: String(localized: "Sac : ordi et souris. Lundi : rapporter les affaires propres au casier.")),
+                RoutineStep(kind: .check, name: String(localized: "Verre d'eau sur la table de nuit"), symbol: "drop.fill", minutes: 1, note: String(localized: "À boire dès le réveil.")),
+                RoutineStep(kind: .timed, name: String(localized: "Douche rapide"), symbol: "shower.fill", minutes: 5, note: String(localized: "Les jours sans salle (lundi), vraie douche.")),
+                RoutineStep(kind: .check, name: String(localized: "Dents"), symbol: "mouth.fill", minutes: 3),
+                RoutineStep(kind: .timed, name: String(localized: "Lecture au lit"), symbol: "book.fill", minutes: 30),
+            ],
+            schedule: RoutineSchedule(weekdays: [1, 2, 3, 4, 5, 6, 7], anchor: .start, hour: 22, minute: 45, reminderEnabled: true),
+            sortIndex: sortIndex
+        )
     }
 }

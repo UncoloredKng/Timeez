@@ -15,12 +15,22 @@ final class RemoteSessionTests: XCTestCase {
         func refresh() { refreshes += 1 }
     }
 
+    /// Garde le conteneur SwiftData en vie pendant tout le test : s'il est libéré à la fin de
+    /// `makeStore()`, lire une session de l'historique fait planter la suite (signal 5).
+    private var container: ModelContainer?
+
+    override func tearDown() {
+        container = nil
+        super.tearDown()
+    }
+
     @MainActor
     private func makeStore() -> (TimerStore, FakeSync, HistoryStore) {
         let sync = FakeSync()
         let defaults = UserDefaults(suiteName: "timeez.tests.\(UUID().uuidString)")!
         let store = TimerStore(sync: sync, preferencesStore: PreferencesStore(local: defaults, useICloud: false), notifier: nil, defaults: defaults)
         let container = TimeezDatabase.makeContainer(inMemory: true)
+        self.container = container
         let history = HistoryStore(context: container.mainContext)
         store.recorder = history
         return (store, sync, history)
