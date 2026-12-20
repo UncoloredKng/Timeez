@@ -197,7 +197,25 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(templates[0].mode, .flowmodoro)
         XCTAssertEqual(templates[1].pomodoro.totalSessions, 4)
         XCTAssertEqual(templates[2].pomodoro.focusMinutes, 15)
-        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<RoutineRecord>()), 1)
+        let routines = try container.mainContext.fetch(FetchDescriptor<RoutineRecord>(sortBy: [SortDescriptor(\.sortIndex)]))
+        XCTAssertEqual(routines.map(\.name), ["Routine du matin", "Shutdown du soir"])
+    }
+
+    @MainActor
+    func testSeederAddsEveningRoutineToExistingLibraryOnce() throws {
+        let container = TimeezDatabase.makeContainer(inMemory: true)
+        let defaults = UserDefaults(suiteName: "timeez.tests.\(UUID().uuidString)")!
+        // Installation existante : déjà initialisée avant l'ajout de la routine du soir.
+        defaults.set(true, forKey: "timeez.library.seeded.v1")
+        container.mainContext.insert(RoutineRecord(name: "Ma routine"))
+        LibrarySeeder.seedIfNeeded(container.mainContext, defaults: defaults)
+        LibrarySeeder.seedIfNeeded(container.mainContext, defaults: defaults)
+        let routines = try container.mainContext.fetch(FetchDescriptor<RoutineRecord>(sortBy: [SortDescriptor(\.sortIndex)]))
+        XCTAssertEqual(routines.map(\.name), ["Ma routine", "Shutdown du soir"])
+        let evening = routines[1]
+        XCTAssertEqual(evening.steps.count, 7)
+        XCTAssertEqual(evening.schedule?.hour, 23)
+        XCTAssertEqual(evening.plan.plannedDuration, 59 * 60)
     }
 
     // MARK: - Pauses
