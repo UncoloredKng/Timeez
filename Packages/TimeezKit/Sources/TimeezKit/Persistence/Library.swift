@@ -122,7 +122,7 @@ public enum LibrarySeeder {
         ]
     }
 
-    /// Shutdown du soir : coupure à 23 h, lumière éteinte vers minuit.
+    /// Shutdown du soir : coupure à 22 h 45, lumière éteinte vers 23 h 45.
     public static func eveningRoutine(sortIndex: Int = 1) -> RoutineRecord {
         RoutineRecord(
             name: String(localized: "Shutdown du soir"),
@@ -138,7 +138,7 @@ public enum LibrarySeeder {
                 RoutineStep(kind: .check, name: String(localized: "Dents"), symbol: "mouth.fill", minutes: 3),
                 RoutineStep(kind: .timed, name: String(localized: "Lecture au lit"), symbol: "book.fill", minutes: 30),
             ],
-            schedule: RoutineSchedule(weekdays: [1, 2, 3, 4, 5, 6, 7], anchor: .start, hour: 23, minute: 0, reminderEnabled: true),
+            schedule: RoutineSchedule(weekdays: [1, 2, 3, 4, 5, 6, 7], anchor: .start, hour: 22, minute: 45, reminderEnabled: true),
             sortIndex: sortIndex
         )
     }

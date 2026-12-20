@@ -214,7 +214,8 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(routines.map(\.name), ["Ma routine", "Shutdown du soir"])
         let evening = routines[1]
         XCTAssertEqual(evening.steps.count, 7)
-        XCTAssertEqual(evening.schedule?.hour, 23)
+        XCTAssertEqual(evening.schedule?.hour, 22)
+        XCTAssertEqual(evening.schedule?.minute, 45)
         XCTAssertEqual(evening.plan.plannedDuration, 59 * 60)
     }
 
